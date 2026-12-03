@@ -2,3 +2,158 @@
 
 [hidden]{display:none!important}
 @media print{body[data-print="month"] .report-year,body[data-print="year"] .report-month{display:none!important}}
+
+
+/* Reportes Carlitin IV — añadir al final de style.css */
+:is(.report-month, .report-year) {
+  --report-border: hsl(213, 33%, 93%);
+  --report-header: #f8f9fa;
+  color: #24343b;
+  font-size: 11px;
+  border: 1px solid var(--report-border);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
+}
+
+:is(.report-month, .report-year) h2 {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #174c5b;
+}
+
+:is(.report-month, .report-year) .section-head {
+  border-bottom: 1px solid var(--report-border);
+  padding-bottom: 9px;
+}
+
+/* Resumen financiero compacto, con divisores verticales */
+:is(.report-month, .report-year) .cards {
+  gap: 0;
+  border: 1px solid var(--report-border);
+  border-radius: 4px;
+  background: #fff;
+  margin: 12px 0 16px;
+}
+
+:is(.report-month, .report-year) .card {
+  padding: 12px;
+  border: 0;
+  border-right: 1px solid #dee2e6;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:is(.report-month, .report-year) .card:last-child {
+  border-right: 0;
+}
+
+:is(.report-month, .report-year) .card .label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+:is(.report-month, .report-year) .card .value {
+  margin: 5px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:is(.report-month, .report-year) .card small:empty {
+  display: none;
+}
+
+:is(.report-month, .report-year) p {
+  margin: 0;
+  font-size: 11px;
+}
+
+/* Estilo qik-table aplicado a las tablas existentes */
+:is(.report-month, .report-year) .table-wrap {
+  margin-top: 1rem;
+  border: 1px solid var(--report-border);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
+}
+
+:is(.report-month, .report-year) table {
+  font-size: 11px;
+  border-collapse: collapse;
+}
+
+:is(.report-month, .report-year) th {
+  background: var(--report-header);
+  border-bottom: 1px solid var(--report-border);
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #374151;
+  font-weight: 600;
+}
+
+:is(.report-month, .report-year) td,
+:is(.report-month, .report-year) th {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--report-border);
+}
+
+:is(.report-month, .report-year) tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+:is(.report-month, .report-year) tbody tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+:is(.report-month, .report-year) .muted {
+  font-size: 10px;
+}
+
+@media screen and (max-width: 1050px) {
+  :is(.report-month, .report-year) .card:nth-child(2n) { border-right: 0; }
+  :is(.report-month, .report-year) .card:nth-child(-n+2) { border-bottom: 1px solid #dee2e6; }
+}
+
+/* Exportación PDF con window.print() */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body[data-print] {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-family: Arial, sans-serif;
+  }
+
+  body[data-print] .top { display: block; margin-bottom: 12px; text-align: center; }
+  body[data-print] .top .print-only { font-size: 16px; font-weight: 700; color: #174c5b; }
+  body[data-print] .top .eyebrow { font-size: 11px; letter-spacing: 0; text-transform: none; margin-top: 4px; }
+  body[data-print="year"] .top .eyebrow,
+  body[data-print] .top h1 { display: none; }
+
+  :is(.report-month, .report-year) {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    break-inside: auto;
+  }
+
+  :is(.report-month, .report-year) .section-head { justify-content: center; break-after: avoid; }
+  :is(.report-month, .report-year) h2 { break-after: avoid; }
+  :is(.report-month, .report-year) .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); break-inside: avoid; }
+  :is(.report-month, .report-year) .card { padding: 8px; }
+  :is(.report-month, .report-year) .card .value { font-size: 13px; }
+  :is(.report-month, .report-year) .table-wrap { overflow: visible; box-shadow: none; break-inside: auto; margin-top: 8px; }
+  :is(.report-month, .report-year) td,
+  :is(.report-month, .report-year) th { padding: 4px 5px; }
+  :is(.report-month, .report-year) thead { display: table-header-group; }
+  :is(.report-month, .report-year) tr { break-inside: avoid; }
+  .report-year .split { grid-template-columns: 1fr; }
+  .report-month td button { border: 0; padding: 0; background: transparent; color: inherit; font-size: 10px; box-shadow: none; }
+}
