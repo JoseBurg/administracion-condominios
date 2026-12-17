@@ -1,0 +1,69 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "payments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "unit",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "visibleFrom",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "porticoMembers",
+      "fieldPath": "email",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "books",
+      "fieldPath": "rows",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "history",
+      "fieldPath": "detail",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "buildings",
+      "fieldPath": "flows",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "buildings",
+      "fieldPath": "general",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "units",
+      "fieldPath": "rates",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "reports",
+      "fieldPath": "groups",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "reports",
+      "fieldPath": "buckets",
+      "indexes": []
+    }
+  ]
+}

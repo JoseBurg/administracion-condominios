@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email is string && !request.auth.token.email.matches('.*[/].*');
+    }
+    function mail() { return request.auth.token.email.lower(); }
+    function platform() {
+      return verified() && get(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.enabled == true;
+    }
+    function membership(b) {
+      return get(/databases/$(database)/documents/buildings/$(b)/porticoMembers/$(mail())).data;
+    }
+    function belongs(b) {
+      return verified() && membership(b).uid == request.auth.uid;
+    }
+    function admin(b) { return belongs(b) && membership(b).role == 'admin'; }
+    function current(b) { return get(/databases/$(database)/documents/buildings/$(b)).data; }
+    function next(b) { return getAfter(/databases/$(database)/documents/buildings/$(b)).data; }
+    function validMonth(v) { return v is string && v.matches('20[0-9]{2}-(0[1-9]|1[0-2])'); }
+    function openMonth(b,v) {
+      let p = current(b);
+      return validMonth(v) && v >= p.starts && (p.closed == null || v > p.closed);
+    }
+    function audited(b, p) {
+      let event = getAfter(/databases/$(database)/documents/buildings/$(b)/history/$(p.changeId)).data;
+      return event.uid == request.auth.uid && event.version == p.version && event.created == request.time;
+    }
+    function editing(b) {
+      return admin(b) && next(b).version == current(b).version + 1;
+    }
+    function initial(b) {
+      return platform() && !exists(/databases/$(database)/documents/buildings/$(b))
+        && next(b).creator == request.auth.uid;
+    }
+    match /platformAdmins/{uid} {
+      // Solo se aprovisiona desde la consola de Firebase con una cuenta del proyecto.
+      allow get: if verified() && request.auth.uid == uid;
+    }
+    // Consulta de membresías limitada al correo verificado del usuario.
+    match /{prefix=**}/porticoMembers/{key} {
+      allow list: if verified() && resource.data.email == mail();
+    }
+    match /buildings/{b} {
+      function validBuilding(p) {
+        return p.keys().hasOnly(['id','name','address','starts','opening','closed','creator','version','changeId','general','flows'])
+          && p.id == b && p.name is string && p.name.size() >= 2 && p.name.size() <= 90
+          && p.address is string && p.address.size() <= 180 && validMonth(p.starts)
+          && p.opening is int && p.general is map && p.general[p.starts] is int && p.general[p.starts] > 0
+          && p.flows is map && (p.closed == null || (validMonth(p.closed) && p.closed >= p.starts))
+          && p.changeId is string && p.version is int;
+      }
+      allow get: if belongs(b);
+      allow create: if platform() && validBuilding(request.resource.data)
+        && request.resource.data.creator == request.auth.uid && request.resource.data.version == 1
+        && request.resource.data.closed == null && request.resource.data.flows.size() == 0
+        && audited(b,request.resource.data);
+      allow update: if admin(b) && validBuilding(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','address','version','changeId','general','flows','closed'])
+        && request.resource.data.version == resource.data.version + 1
+        && (resource.data.closed == null || request.resource.data.closed >= resource.data.closed)
+        && audited(b,request.resource.data);
+
+      match /porticoMembers/{key} {
+        function valid(p) {
+          return p.keys().hasOnly(['email','role','units','since','uid'])
+            && p.email == key && validMonth(p.since) && p.since >= next(b).starts
+            && p.units is list && p.units.size() <= 500
+            && ((p.role == 'admin' && p.units.size() == 0)
+              || (p.role == 'owner' && p.units.size() > 0));
+        }
+        function claim() {
+          return verified() && key == mail() && resource.data.uid == null
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid']);
+        }
+        function canManage() {
+          return editing(b) && key != mail() && resource.data.uid != current(b).creator;
+        }
+        allow get: if (verified() && key == mail()) || admin(b);
+        allow list: if admin(b);
+        allow create: if valid(request.resource.data) &&
+          ((key == mail() && initial(b) && request.resource.data.uid == request.auth.uid
+            && request.resource.data.role == 'admin')
+          || (key != mail() && request.resource.data.uid == null && editing(b)));
+        allow update: if claim() || (canManage() && valid(request.resource.data)
+          && request.resource.data.uid == resource.data.uid);
+        allow delete: if canManage();
+      }
+
+      match /units/{u} {
+        function validUnit(p) {
+          return p.keys().hasOnly(['id','label','starts','ends','rates']) && p.id == u
+            && p.label is string && p.label.size() > 0 && p.label.size() <= 24
+            && validMonth(p.starts) && (p.ends == null || (validMonth(p.ends) && p.ends >= p.starts))
+            && p.rates is map;
+        }
+        allow get: if admin(b) || (belongs(b) && u in membership(b).units);
+        allow list: if admin(b);
+        allow create: if editing(b) && validUnit(request.resource.data) && openMonth(b,request.resource.data.starts);
+        allow update: if editing(b) && validUnit(request.resource.data) && request.resource.data.starts == resource.data.starts;
+      }
+      match /books/{month} {
+        allow read: if admin(b);
+        allow create,update: if editing(b) && openMonth(b,month)
+          && request.resource.data.keys().hasOnly(['month','rows'])
+          && request.resource.data.month == month && request.resource.data.rows is list;
+      }
+      match /reports/{month} {
+        allow read: if admin(b) || (belongs(b) && resource.data.month >= membership(b).since);
+        allow create,update: if editing(b) && openMonth(b,month)
+          && request.resource.data.keys().hasOnly(['month','groups','buckets'])
+          && request.resource.data.month == month && request.resource.data.groups is list
+          && request.resource.data.buckets is list;
+      }
+      match /payments/{payment} {
+        function validPayment(p) {
+          return p.keys().hasOnly(['id','date','unit','amount','fine','period','category','visibleFrom'])
+            && p.id == payment && p.unit is string && p.amount is int && p.amount > 0
+            && p.category in ['Cuota','Mora','Cuota y mora']
+            && p.date.matches('20[0-9]{2}-[0-9]{2}-[0-9]{2}')
+            && validMonth(p.period) && validMonth(p.visibleFrom)
+            && p.visibleFrom <= p.period && p.visibleFrom <= p.date
+            && (p.fine == null || (p.fine is int && p.fine > 0 && p.fine < p.amount));
+        }
+        allow read: if admin(b) || (belongs(b) && resource.data.unit in membership(b).units
+          && resource.data.visibleFrom >= membership(b).since);
+        allow create: if editing(b) && validPayment(request.resource.data)
+          && (current(b).closed == null || request.resource.data.date > current(b).closed + '-31');
+        allow delete: if editing(b) && (current(b).closed == null || resource.data.date > current(b).closed + '-31');
+      }
+      match /history/{event} {
+        allow read: if admin(b);
+        allow create: if verified() && next(b).changeId == event
+          && (next(b).version == 1 ? initial(b) : editing(b))
+          && request.resource.data.version == next(b).version
+          && request.resource.data.actor == mail() && request.resource.data.uid == request.auth.uid
+          && request.resource.data.created == request.time;
+      }
+    }
+  }
+}

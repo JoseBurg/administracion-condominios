@@ -1,75 +1,58 @@
-# Despliegue y operación de Pórtico
+# Desplegar Pórtico en Firebase
 
-## 1. Preparar la infraestructura
+El proyecto configurado es **administracion-condomini-1ab49**. Utiliza Firebase Hosting clásico, Cloud Firestore y Firebase Authentication. No requiere Cloud Functions, App Hosting, Cloud Storage ni Analytics. Comprueba las cuotas del [plan Spark](https://firebase.google.com/pricing?hl=es-419) antes de incorporar más edificios.
 
-Crea un entorno de pruebas separado del de producción. Usa un proyecto de [Neon](https://neon.com/docs/auth/overview) con PostgreSQL 15 o posterior y activa Managed Better Auth en la misma rama. Configura Google como proveedor y registra el origen HTTPS del Worker entre los dominios permitidos. Para producción, configura tu propio cliente OAuth y limita las redirecciones a las direcciones autorizadas.
+## 1. Preparar el proyecto
 
-Usa un rol de migraciones de confianza que pueda leer `id`, `email` y `"emailVerified"` de `neon_auth."user"`. Crea un segundo rol desde SQL con permisos mínimos y una contraseña aleatoria generada y guardada en tu gestor. Por ejemplo, desde una sesión de psql conectada con el rol administrador ejecuta
+1. Abre la [consola del proyecto](https://console.firebase.google.com/project/administracion-condomini-1ab49/overview). Comprueba que estés en la cuenta y el proyecto correctos.
+2. En Authentication, habilita Google con un correo de asistencia y el acceso por correo y contraseña. Autoriza los dominios que uses. Para pruebas locales con Google, añade el dominio local únicamente si lo necesitas.
+3. Crea la base de Firestore Standard con identificador `(default)` y modo de producción si no existe. La zona horaria contable es America/Santo_Domingo. Si el proyecto ya contiene otras aplicaciones, revisa todas las reglas, índices y el sitio predeterminado antes del despliegue. Las reglas incluidas solo conceden permisos para los documentos de Pórtico.
+4. En el equipo de desarrollo usa Node.js 24 LTS, npm y Java 25. Instala las dependencias con `npm ci`. La configuración de producción obtiene la clave pública de [la URL reservada de Hosting](https://firebase.google.com/docs/hosting/reserved-urls) y verifica el identificador del proyecto. No incluyas cuentas de servicio, archivos de respaldo o claves privadas en Git.
 
-```sql
-CREATE ROLE portico_web LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT;
-\password portico_web
-```
+## 2. Probar sin tocar los datos reales
 
-La segunda línea es una instrucción de psql. No concedas al rol web membresía en el rol propietario ni privilegios directos sobre las tablas. Configura la URL directa del propietario solo en la terminal de migraciones mediante la variable `MIGRATION_DATABASE_URL` con TLS. No incluyas claves en el repositorio ni las imprimas en los registros. Ejecuta
+- `npm run dev` abre la demo ficticia con dos perfiles. El servidor solo escucha en la dirección local.
+- Para probar Firebase local, ejecuta `npm run emulators` en una terminal y `npm run dev:emulator` en otra. Los emuladores de Authentication y Firestore usan el identificador demo-portico y los puertos 9099 y 8087. Los datos desaparecen al detenerlos. El emulador de Auth muestra los enlaces de verificación en su terminal.
+- Para probar con el proyecto real en local, coloca `VITE_FIREBASE_API_KEY` en un archivo privado `.env.local` con la clave web de tu app de Firebase. Ejecuta `npm run dev:firebase`. Esta modalidad sí puede escribir datos reales. El archivo local está excluido de Git.
+- Para las comprobaciones automáticas, detén antes los emuladores manuales y ejecuta `npx playwright install chromium` y `npm run deploy:check`. Las pruebas usan exclusivamente datos ficticios. No uses una cuenta real en las pruebas.
 
-```sh
-npm ci
-npm run migrate
-```
+## 3. Publicar la web
 
-El migrador toma un bloqueo, registra sumas SHA-256 y revierte el lote completo si falla una migración. Para modificar el esquema, agrega una nueva migración numerada. El rol web solo debe poder ejecutar `portico.command(text,text,jsonb)` dentro del esquema privado. No expongas este esquema mediante una API de SQL directa desde el navegador.
-
-## 2. Desplegar en Cloudflare
-
-Desde el directorio del proyecto ejecuta
+Con la sesión de tu cuenta de Google activa, ejecuta desde el proyecto
 
 ```sh
-npm run check
-npm run deploy:check
-npx wrangler login
-npx wrangler deploy
+npx firebase login
+npx firebase projects:list
+npx firebase hosting:sites:list --project administracion-condomini-1ab49
 ```
 
-La primera publicación sirve la interfaz. La API devuelve 503 hasta que se configuren los secretos. Si el nombre de Worker ya se usa en tu cuenta, cambia `name` en `wrangler.jsonc` antes de publicar. Usa el dominio final para configurar la autenticación.
-
-Configura los siguientes valores en el panel del Worker o mediante `npx wrangler secret put NOMBRE`. Introdúcelos solo en tu equipo. Las URL de autenticación deben corresponder a la misma rama que la base de datos.
-
-| Valor | Contenido |
-| --- | --- |
-| DATABASE_URL | Conexión TLS de Neon con el usuario restringido portico_web |
-| ROOT_EMAIL | Correo verificado de la cuenta principal autorizada para crear condominios |
-| NEON_AUTH_URL | URL base de Managed Better Auth de la rama, habitualmente terminada en /auth |
-| AUTH_JWKS_URL | URL HTTPS de claves públicas de esa rama, generalmente NEON_AUTH_URL seguida de /.well-known/jwks.json |
-| AUTH_ISSUER | Valor exacto del emisor de los JWT de sesión de esa rama, incluido el sufijo y barra final si corresponde |
-| AUTH_AUDIENCE | Audiencia configurada para los JWT de sesión de la aplicación |
-
-Confirma el emisor y la audiencia contra la configuración del proveedor. No uses el identificador del cliente de Google como sustituto del emisor de Neon. Si necesitas inspeccionar los campos de un token propio, usa herramientas locales sin pegar tokens en sitios externos ni guardarlos en archivos de diagnóstico. Para un dominio de autenticación propio, ajusta también connect-src en `public/_headers`.
-
-El paquete se instala con `npm ci`. El comando `npm run deploy` compila, ejecuta las pruebas de servidor y publica el Worker con los archivos estáticos. El despliegue no ejecuta migraciones. La publicación en GitHub por sí sola no crea recursos externos ni configura secretos.
-
-## 3. Validar antes de usar saldos reales
-
-1. Accede con la cuenta principal, crea dos edificios de prueba y asigna unidades. Prueba con un segundo correo de propietario en un navegador distinto.
-2. Comprueba que la sesión de propietario solo recibe sus unidades, sin conceptos internos, nómina individual ni lista de miembros. Retira el acceso y verifica que la siguiente consulta se rechaza.
-3. Contrasta apertura, entradas, salidas, anticipos y saldo final de dos meses consecutivos con la fuente original. Los movimientos se almacenan en centavos enteros y las fechas usan la zona de Santo Domingo. El estado de cuotas refleja todos los pagos conocidos aplicados al período seleccionado. El estado de caja usa la fecha efectiva.
-4. Imprime ambos reportes con cada perfil. Una cuenta de propietario recién autorizada recibe información desde el primer mes autorizado. Los datos del edificio se presentan en forma agregada.
-5. Activa límites de solicitudes para la API en el perímetro, alertas de uso y monitorización de errores. Revisa las condiciones de disponibilidad, cuotas y recuperación del [plan contratado](https://neon.com/pricing). Prueba la carga con el volumen real. La vista anual devuelve el detalle autorizado del año y pagina en el navegador. Para edificios con libros muy extensos conviene paginar también la API.
-6. Revisa los accesos periódicamente. Conserva una cuenta principal protegida con verificación en dos pasos. Mantén separados los secretos y los ambientes de ensayo y operación.
-
-## 4. Respaldo y recuperación
-
-Crea respaldos cifrados de la base en un destino privado independiente del repositorio. Usa las herramientas de respaldo de Neon o las herramientas PostgreSQL con una identidad de respaldo autorizada. Ejemplo para el esquema contable con un servicio de conexión de libpq llamado portico_backup
+Revisa las reglas actuales en la consola y guarda una copia antes de reemplazarlas. Comprueba que el sitio de Hosting predeterminado corresponde a Pórtico. El siguiente comando ejecuta todas las comprobaciones y, si pasan, publica las reglas, los índices y el contenido de dist en el proyecto indicado.
 
 ```sh
-pg_dump --dbname=service=portico_backup --schema=portico --format=custom --no-owner --file=portico.dump
-pg_restore --list portico.dump
+npm run deploy
 ```
 
-El archivo contiene datos personales. Guárdalo fuera del proyecto, cifra la copia y limita su acceso. Este ejemplo solo cubre el esquema contable. Respalda por separado la configuración, la identidad administrada y la tabla de migraciones. Programa respaldos diarios y antes de cada cierre. Restaura una copia de prueba en un ambiente aislado, comprueba identidad y permisos y concilia los saldos antes de cualquier sustitución. Una exportación CSV no reemplaza un respaldo completo.
+La dirección esperada del sitio predeterminado es `https://administracion-condomini-1ab49.web.app`. Usa la dirección que indique Firebase al terminar. Espera a que los índices estén activos. Ningún flujo de GitHub Actions usa credenciales de producción.
 
-## Arquitectura de confianza
+## 4. Autorizar a la persona responsable
 
-El navegador llama a una única API de origen propio con un token de sesión del proveedor. El Worker comprueba firma, emisor, audiencia y vencimiento. PostgreSQL obtiene el correo verificado del usuario, comprueba la membresía en cada operación y limita las filas y columnas de respuesta. Las funciones internas no admiten llamadas del rol web. Las escrituras de cada edificio se serializan en una transacción. Las anulaciones y sustituciones conservan el original y registran el motivo. El historial de la interfaz muestra los 100 eventos más recientes.
+1. Entra en la web con Google o registra tu correo, abre el enlace de verificación y vuelve a iniciar sesión. La pantalla de espera muestra tu identificador de usuario (UID). También está en Authentication → Usuarios.
+2. Desde **Firestore Database → Datos**, en la consola del proyecto crea la colección `platformAdmins`. El ID del documento debe ser exactamente el UID de la persona responsable, sin espacios. Agrega el campo `enabled` de tipo booleano con valor `true`. Confirma el UID y el correo antes de guardar. La aplicación no puede crear ni editar estos permisos.
+3. Vuelve a la web y pulsa **Comprobar permisos**. Usa el botón **+** para crear el condominio. Define el saldo inicial, mes de apertura y cuota base. Crea sus unidades en Configuración.
+4. En **Configuración → Accesos**, autoriza cada correo para ese edificio. Elige Administrador o Propietario. Para los propietarios selecciona sus unidades y el mes de inicio. La cuenta queda vinculada al UID en el primer acceso. No se envía una invitación automática.
+5. Si el titular cambia, retira los permisos anteriores y autoriza al nuevo titular con la fecha correcta. Eliminar el permiso de plataforma evita crear más edificios. Las membresías de edificios ya existentes se gestionan por separado. Para transferir la cuenta fundadora, planifica un cambio controlado en la consola y conserva otro administrador autorizado.
 
-La conexión del Worker es de confianza y puede invocar el procedimiento con una identidad ya verificada. Nunca la entregues al cliente. Cambia las credenciales si se exponen y revisa los eventos afectados. La aplicación no sustituye una revisión de seguridad independiente ni una validación contable.
+## 5. Integridad y límites
+
+Los movimientos se registran en centavos. Cada edificio tiene su propio libro mensual privado, tarifas, unidades, permisos, historial de cambios, pagos sin notas privadas y resúmenes agregados. Los propietarios acceden a sus propios pagos desde el mes autorizado y pueden generar informes generales sin obtener los conceptos internos del libro. Se toma el más antiguo entre mes de caja y mes aplicado para evitar revelar pagos anteriores a la autorización. La ficha del edificio contiene también los flujos netos mensuales necesarios para reconstruir el saldo de apertura.
+
+Las reglas verifican el correo confirmado, UID, rol y edificio. Las escrituras de la aplicación actualizan atómicamente una revisión, un evento de historial y los documentos relacionados. Si dos administradores trabajan sobre versiones diferentes, la segunda operación pide actualizar. Los clientes carecen de permiso para editar el historial. Las reglas limitan qué personas pueden escribir. Los cálculos y parte de las validaciones de importes se ejecutan en el navegador de los administradores autorizados. Concede ese rol únicamente a personas de confianza.
+
+Se limita el tamaño del libro mensual y de cada evento a 800 000 bytes serializados y cada operación a 490 escrituras estimadas. Divide los lotes grandes antes de enviar. Si el libro del mes se acerca al límite, particiona el libro antes de seguir creciendo. Las consultas de cobros de un propietario pueden leer el historial completo de cada unidad desde su alta. Revisa consumo y latencia. Si se necesita validación contable independiente del administrador, incorpora un backend de confianza antes de esa etapa.
+
+## 6. Puesta en marcha y respaldo
+
+- Ensaya primero con un edificio ficticio y una segunda cuenta. Revisa que un propietario no pueda abrir libros, historial o pagos de terceros. Comprueba que la revocación surta efecto en la siguiente consulta.
+- Concilia las cuotas, anticipos y abonos con el libro de origen. La caja usa la fecha en que entró o salió el dinero. Las cuotas usan el mes que cubre el pago. Comprueba el saldo antes de cerrar cada mes.
+- Guarda exportaciones privadas de caja y cuotas. Los CSV no reconstruyen todos los permisos, el historial o el estado de autenticación. Establece un procedimiento de copias cifradas fuera del repositorio, restaura una copia de prueba y revisa el coste de los respaldos administrados antes de activarlos.
+- Revisa las reglas de acceso y la recuperación ante fallos con el equipo responsable antes del uso empresarial. No publiques datos de propietarios en GitHub.

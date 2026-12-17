@@ -9,14 +9,13 @@ import {
   LogOut,
   RefreshCw,
   Plus,
-  ShieldCheck,
   ArrowRight,
   CheckCircle2,
   House,
 } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
-import { api, configure, login, logout, session, view, ApiError } from './api.ts'
+import { api, configure, userId, logout, session, view, ApiError } from './api.ts'
 import {
   type Session,
   type View,
@@ -55,60 +54,9 @@ const nav = [
 ] as const
 type Tab = 0 | 1 | 2 | 3 | 4
 type Overlay = { name: 'create' | 'import' } | { name: 'movement'; entry?: Entry; due?: Due }
-function Login({
-  demo,
-  loading,
-  err,
-  enter,
-}: {
-  demo: boolean
-  loading: boolean
-  err: string
-  enter: (u?: 'manager' | 'resident') => void
-}) {
-  return (
-    <main className="login">
-      <div className="login-card">
-        <div className="welcome">
-          <Logo />
-          <h1>La vida financiera de tu condominio.</h1>
-          <p>Pagos, gastos y cuentas claras para toda la comunidad.</p>
-        </div>
-        <div className="access">
-          <ShieldCheck size={32} />
-          <h2>{demo ? 'Explora Pórtico' : 'Acceso al condominio'}</h2>
-          <p>
-            {demo
-              ? 'Entorno local con dos edificios ficticios. Los cambios se reinician al detener el servidor.'
-              : 'Ingresa con la cuenta que la administración autorizó para tu edificio.'}
-          </p>
-          {err && <ErrorBox>{err}</ErrorBox>}
-          {loading ? (
-            <span role="status">Preparando tu espacio…</span>
-          ) : demo ? (
-            <>
-              <button className="primary" onClick={() => enter('manager')}>
-                Entrar como administrador <ArrowRight />
-              </button>
-              <button className="secondary" onClick={() => enter('resident')}>
-                Entrar como propietario
-              </button>
-            </>
-          ) : err ? (
-            <button className="secondary" onClick={() => location.reload()}>
-              Reintentar
-            </button>
-          ) : (
-            <button className="primary" onClick={() => enter()}>
-              Continuar con Google <ArrowRight />
-            </button>
-          )}
-        </div>
-      </div>
-    </main>
-  )
-}
+import { Login } from './login.tsx'
 function App() {
+  const [connected, setConnected] = useState(false)
   const [demo, setDemo] = useState(false),
     [me, identify] = useState<Session>(),
     [loading, busy] = useState(true),
@@ -156,7 +104,13 @@ function App() {
       display(undefined)
       fail(errorText(e))
       close()
-      if (e instanceof ApiError && e.code === '401') identify(undefined)
+      if (
+        !me ||
+        (e instanceof ApiError && ['401', 'permission-denied', 'P_LOGIN'].includes(e.code ?? ''))
+      ) {
+        identify(undefined)
+        await logout().catch(() => {})
+      }
     } finally {
       if (seq === request.current) busy(false)
     }
@@ -165,6 +119,7 @@ function App() {
     configure()
       .then(async (result) => {
         setDemo(result.demo)
+        setConnected(true)
         if (result.logged) await load('', nowMonth())
         else busy(false)
       })
@@ -178,17 +133,6 @@ function App() {
     const t = setTimeout(() => notify(''), 4000)
     return () => clearTimeout(t)
   }, [message])
-  async function enter(role?: 'manager' | 'resident') {
-    try {
-      busy(true)
-      fail('')
-      await login(role)
-      if (role) await load('', nowMonth())
-    } catch (e) {
-      busy(false)
-      fail(errorText(e))
-    }
-  }
   async function exit() {
     ++request.current
     display(undefined)
@@ -222,7 +166,16 @@ function App() {
     if (cmd.op === 'create') go(4)
     notify(msg)
   }
-  if (!me) return <Login demo={demo} loading={loading} err={error} enter={enter} />
+  if (!me)
+    return (
+      <Login
+        demo={demo}
+        loading={loading}
+        err={error}
+        connected={connected}
+        done={() => load('', nowMonth(), true)}
+      />
+    )
   const edit = (entry?: Entry, due?: Due) => open({ name: 'movement', entry, due })
   const dashboard = data && b && (
     <>
@@ -323,6 +276,11 @@ function App() {
                 ? 'Crea tu primer condominio.'
                 : 'Tu correo aún no tiene una unidad asignada. Solicita acceso a la administración.'}
             </Empty>
+            {!me.root && userId() && (
+              <p className="caption">
+                Identificador de tu cuenta (UID) · <code>{userId()}</code>
+              </p>
+            )}
             <button
               className="primary"
               onClick={() => (me.root ? open({ name: 'create' }) : load('', period))}

@@ -21,3 +21,8 @@ data/
 *.xlsx
 *.pem
 *.dump
+.firebase/
+.runtimeconfig.json
+*-debug.log*
+*.service-account.json
+*firebase-adminsdk*.json

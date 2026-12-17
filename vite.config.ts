@@ -12,7 +12,7 @@ export default defineConfig({
   plugins: [
     {
       name: 'portico-local',
-      apply: 'serve',
+      apply: (_, env) => env.command === 'serve' && env.mode === 'development',
       configureServer(server) {
         let db: ReturnType<typeof seed> | undefined
         server.middlewares.use('/api', async (req, res) => {

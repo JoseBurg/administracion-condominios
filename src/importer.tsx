@@ -23,8 +23,8 @@ export function Importer({
       {!preview ? (
         <div className="stack">
           <p>
-            Copia hasta 500 filas consecutivas en el orden del libro. Fechas en mes/día/año, AAAA-MM-DD o
-            número de Excel.
+            Copia un bloque consecutivo del libro. Sugerimos hasta 200 filas por lote. Fechas en
+            mes/día/año, AAAA-MM-DD o número de Excel.
           </p>
           <label>
             Fecha · Concepto · Gasto · Ingreso · Saldo

@@ -1432,3 +1432,34 @@ fieldset {
     break-after: avoid;
   }
 }
+.auth-options {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.access .auth-options button {
+  min-height: 32px;
+  font-size: 12px;
+}
+.access .fields {
+  gap: 12px;
+}
+.access label input {
+  color: #192f2b;
+}
+.access .warn,
+.access .insight {
+  font-size: 13px;
+}
+@media (min-width: 761px) {
+  .access {
+    padding-block: 36px;
+  }
+  .welcome {
+    background-size: 62% auto;
+  }
+}
+code {
+  overflow-wrap: anywhere;
+}

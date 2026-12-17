@@ -1,0 +1,107 @@
+import { initializeApp, type FirebaseOptions } from 'firebase/app'
+import {
+  browserSessionPersistence,
+  connectAuthEmulator,
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth'
+import type { createStore } from './store.ts'
+import { ApiError, asApiError } from './errors.ts'
+
+const project = {
+  projectId: 'administracion-condomini-1ab49',
+  authDomain: 'administracion-condomini-1ab49.firebaseapp.com',
+  storageBucket: 'administracion-condomini-1ab49.firebasestorage.app',
+  messagingSenderId: '337223445814',
+  appId: '1:337223445814:web:5831d0731845a8da8c1797',
+}
+const local = import.meta.env.DEV && import.meta.env.MODE === 'emulator'
+async function settings(): Promise<FirebaseOptions> {
+  if (local)
+    return {
+      apiKey: 'demo-only',
+      appId: '1:000000000000:web:0000000000000000000000',
+      projectId: 'demo-portico',
+      authDomain: 'localhost',
+    }
+  if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_API_KEY)
+    return { ...project, apiKey: import.meta.env.VITE_FIREBASE_API_KEY }
+  // Hosting suministra su propia clave web. No se necesita un secreto dentro del repositorio.
+  const reply = await fetch('/__/firebase/init.json', { cache: 'no-store' })
+  const data = await reply.json().catch(() => null)
+  if (!reply.ok || !data?.apiKey || data.projectId !== project.projectId)
+    throw new ApiError('Este sitio debe publicarse en Firebase Hosting del proyecto de Pórtico.')
+  return { ...project, apiKey: data.apiKey }
+}
+export type LoginAction = 'google' | 'password' | 'register' | 'reset'
+export async function connect() {
+  const app = initializeApp(await settings())
+  const auth = getAuth(app)
+
+  if (local) {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  }
+  await setPersistence(auth, browserSessionPersistence)
+  await auth.authStateReady()
+  let access: ReturnType<typeof createStore> | undefined
+  let activeId = ''
+  async function openDatabase() {
+    const { getFirestore, connectFirestoreEmulator } = await import('firebase/firestore')
+    const db = getFirestore(app)
+    if (local) connectFirestoreEmulator(db, '127.0.0.1', 8087)
+    return db
+  }
+  let database: ReturnType<typeof openDatabase> | undefined
+  async function bind() {
+    const user = auth.currentUser
+    if (!user?.email || !user.emailVerified)
+      throw new ApiError('Verifica tu correo e inicia sesión de nuevo.', '401')
+    if (!access || activeId !== user.uid) {
+      database ??= openDatabase()
+      const [db, { createStore }] = await Promise.all([database, import('./store.ts')])
+      if (auth.currentUser?.uid !== user.uid) throw new ApiError('La sesión cambió.', '401')
+      activeId = user.uid
+      access = createStore(db, { uid: user.uid, email: user.email })
+    }
+    return access
+  }
+  async function out() {
+    access = undefined
+    activeId = ''
+    await signOut(auth)
+  }
+  async function enter(method: LoginAction, email = '', password = ''): Promise<string | null> {
+    try {
+      if (method === 'reset') {
+        await sendPasswordResetEmail(auth, email)
+        return 'Si hay una cuenta registrada, recibirás un enlace de recuperación.'
+      }
+      const result =
+        method === 'google'
+          ? await signInWithPopup(auth, new GoogleAuthProvider())
+          : method === 'register'
+            ? await createUserWithEmailAndPassword(auth, email, password)
+            : await signInWithEmailAndPassword(auth, email, password)
+      if (!result.user.emailVerified) {
+        try {
+          await sendEmailVerification(result.user)
+        } finally {
+          await out()
+        }
+        return 'Abre el enlace de verificación que te enviamos y después inicia sesión.'
+      }
+      return null
+    } catch (err) {
+      throw asApiError(err)
+    }
+  }
+  if (auth.currentUser && !auth.currentUser.emailVerified) await out()
+  return { enter, out, bind, logged: Boolean(auth.currentUser), uid: () => auth.currentUser?.uid ?? '' }
+}

@@ -456,7 +456,7 @@ export function Settings({ v, b, save, email }: { v: View; b: Building; save: Sa
             }
           >
             <label>
-              Correo de Google
+              Correo de acceso
               <input
                 name="email"
                 type="email"

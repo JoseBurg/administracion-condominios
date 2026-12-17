@@ -2,8 +2,6 @@ import { before, after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { sandbox } from '../dev/database.ts'
 import { handle } from '../worker/api.ts'
-import { verify } from '../worker/index.ts'
-import { generateKeyPair, SignJWT } from 'jose'
 import { nowMonth, shift, type Entry, type View, type Session } from '../src/model.ts'
 
 let env: Awaited<ReturnType<typeof sandbox>>
@@ -151,27 +149,4 @@ test('abonos, anticipos, reporte anual, tarifas, duplicados y cierre de caja', a
   await root({ op: 'correct', building, target: first.id, reason: 'no permitido', entry: null }, 409)
   await root({ op: 'correct', building, target: second.id, reason: 'anulación', entry: null })
   assert.equal((await view('manager', building, next)).dues[0].paid, 6000)
-})
-test('el Worker comprueba firma, emisor, audiencia y vencimiento', async () => {
-  const { privateKey, publicKey } = await generateKeyPair('ES256')
-  const token = async (exp: string) =>
-    new SignJWT({})
-      .setProtectedHeader({ alg: 'ES256' })
-      .setIssuedAt()
-      .setExpirationTime(exp)
-      .setSubject('resident')
-      .setIssuer('test')
-      .setAudience('portico')
-      .sign(privateKey)
-  const req = async (exp: string) =>
-    new Request('https://app.example.test', {
-      headers: { Authorization: 'Bearer ' + (await token(exp)) },
-    })
-  assert.equal(await verify(await req('2m'), async () => publicKey, 'test', 'portico'), 'resident')
-  for (const [exp, iss, aud] of [
-    ['-1h', 'test', 'portico'],
-    ['2m', 'test', 'other'],
-    ['2m', 'other', 'portico'],
-  ])
-    await assert.rejects(verify(await req(exp), async () => publicKey, iss, aud))
 })

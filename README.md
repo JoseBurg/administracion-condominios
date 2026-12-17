@@ -1,6 +1,6 @@
 # Pórtico
 
-Aplicación web en español para administrar varios condominios en pesos dominicanos. React y TypeScript en el navegador, API en Cloudflare Workers, PostgreSQL y autenticación administrada de Neon con Google. La primera versión separa el libro de caja de las cuotas por período.
+Aplicación web en español para administrar varios condominios en pesos dominicanos. La web está hecha en React y TypeScript. Usa Firebase Authentication para entrar con Google o correo verificado, Cloud Firestore para la contabilidad y Firebase Hosting para servir la aplicación. El libro de caja y las cuotas por período se calculan por separado.
 
 ## Probar en local
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Abre [la demo local](http://127.0.0.1:5173) y elige administrador o propietario. Hay dos edificios ficticios. El servidor local usa las mismas migraciones y funciones SQL con PGlite. Los cambios se pierden al reiniciarlo. El selector de identidades solo está disponible en desarrollo. No introduzcas datos reales en esta modalidad ni expongas el servidor de desarrollo a Internet.
+Abre [la demo local](http://127.0.0.1:5173) y elige administrador o propietario. Hay dos edificios ficticios. La demo local usa un simulador independiente con PGlite. Para probar el sistema de producción en local, sigue la sección de emuladores en la [guía de Firebase](OPERACION.md). Los cambios se pierden al reiniciarlo. El selector de identidades solo está disponible en desarrollo. No introduzcas datos reales en esta modalidad ni expongas el servidor de desarrollo a Internet.
 
 ## Operación
 
@@ -24,7 +24,7 @@ Abre [la demo local](http://127.0.0.1:5173) y elige administrador o propietario.
 | Corregir, anular e importar | Sí | Sin acceso |
 | Configurar unidades, cuotas, cierres y accesos | Sí | Sin acceso |
 
-La cuenta principal crea edificios con el botón **+** del encabezado. Cada persona puede tener un perfil distinto en cada edificio. Los permisos se conceden en **Configuración → Accesos**. El correo verificado se vincula a la identidad de Neon al primer ingreso. Dar acceso no envía un correo automático.
+Después de [autorizar el UID inicial](OPERACION.md), la cuenta principal crea edificios con el botón **+** del encabezado. Cada persona puede tener un perfil distinto en cada edificio. Los permisos se conceden en **Configuración → Accesos**. El correo verificado se vincula al UID de Firebase al primer ingreso. Dar acceso no envía un correo automático.
 
 1. Define el primer mes contable y el saldo inmediatamente anterior. El saldo inicial se fija al crear el edificio. Revisa ambos antes de cargar el libro.
 2. Agrega las unidades. La cuota base se aplica por defecto. Puedes indicar una tarifa individual desde el primer mes de cada unidad.
@@ -35,36 +35,34 @@ La cuenta principal crea edificios con el botón **+** del encabezado. Cada pers
 
 ## Importación desde Excel
 
-Copia las cinco columnas consecutivas y pégalas en **Movimientos → Importar**. Se admiten hasta 500 filas por lote, separadas por tabulaciones, con encabezado opcional que comience por Fecha.
+Copia las cinco columnas consecutivas y pégalas en **Movimientos → Importar**. Se pueden previsualizar hasta 500 filas por lote, separadas por tabulaciones, con encabezado opcional que comience por Fecha.
 
 | Fecha | Concepto | Gasto | Ingreso | Saldo |
 | --- | --- | ---: | ---: | ---: |
 | 2026-01-02 | Cuota enero 101 | | 5800.00 | 6300.00 |
 | 2026-01-03 | Reparación puerta | 950.50 | | 5349.50 |
 
-Usa AAAA-MM-DD, mes/día/año o serial de Excel con sistema 1900. El separador decimal es el punto. Para las cuotas, escribe el mes en español y termina con el identificador de unidad. El importador comprueba los saldos en el orden de origen y el libro usa fechas de caja. Confirma el saldo previo del bloque frente a la caja ya existente. Los importes de cuota y mora sin desglose quedan por revisar hasta corregirlos. Un posible duplicado cancela el lote entero.
+Usa AAAA-MM-DD, mes/día/año o serial de Excel con sistema 1900. El separador decimal es el punto. Para las cuotas, escribe el mes en español y termina con el identificador de unidad. El importador comprueba los saldos en el orden de origen y el libro usa fechas de caja. Confirma el saldo previo del bloque frente a la caja ya existente. Los importes de cuota y mora sin desglose quedan por revisar hasta corregirlos. Un posible duplicado cancela el lote entero. Se recomiendan lotes de hasta 200 filas porque también se cuentan las escrituras de resúmenes y pagos.
 
-## Compilar y comprobar
+## Verificar la aplicación
+
+Instala Java 25 para el emulador de Firestore. Tras instalar las dependencias, ejecuta
 
 ```sh
-npm run check
 npx playwright install chromium
-npm run e2e
 npm run deploy:check
 ```
 
-El primer comando valida TypeScript, compila y ejecuta pruebas de autorización, integridad contable, validación y autenticación. El segundo instala el navegador de prueba. También se puede usar Chrome instalado definiendo CHROME_CHANNEL=chrome. El último comando prepara el Worker sin publicarlo.
+También puedes usar Chrome instalado definiendo `CHROME_CHANNEL=chrome`. La comprobación compila, prueba la demo, comprueba las reglas de acceso y ejecuta un registro completo contra emuladores. GitHub Actions usa datos ficticios y no publica en Firebase.
 
-## Instalación real
+## Instalar en Firebase
 
-Lee [la guía de despliegue y operación](OPERACION.md) antes de registrar información privada. GitHub conserva el código. La base real se crea en Neon y el sitio se sirve con Cloudflare. La aplicación no contiene usuarios, credenciales ni saldos de producción.
+Lee [la guía de despliegue y operación](OPERACION.md) antes de registrar datos. El proyecto de destino es `administracion-condomini-1ab49`. La versión de producción solo se conecta al proyecto configurado. Permite crear cuentas, verificar el correo y recuperar contraseñas. El registro por sí solo no da acceso a ningún edificio.
 
-## Estructura
+- `src/cloud/` administra la sesión, las transacciones de Firestore y las vistas por perfil.
+- `firestore.rules` e `firestore.indexes.json` definen las reglas e índices. `firebase.json` configura el alojamiento.
+- `src/` incluye vistas, controles, importación y reportes.
+- `worker/schema.ts` valida los comandos. `worker/api.ts`, `db/` y `dev/` se usan solo en la demo local.
+- `tests/` y `e2e/` contienen las pruebas.
 
-- `src/` contiene las pantallas y reglas de presentación, el importador y los reportes.
-- `worker/` valida las sesiones y los comandos recibidos.
-- `db/` contiene las migraciones y la autorización por edificio, persona y unidad.
-- `dev/` contiene el simulador de acceso y dos edificios de ejemplo.
-- `scripts/`, `tests/` y `e2e/` incluyen migración, pruebas de PostgreSQL y pruebas de navegador.
-
-La versión incluida gestiona caja y cuotas. No procesa transferencias bancarias ni calcula automáticamente penalidades. Se registran las moras cobradas. Los importes pendientes dependen de la integridad de la carga inicial. No se incluye alojamiento de fotos o facturas ni envío programado de correos.
+La aplicación registra importes y moras cobradas. No procesa pagos bancarios, no aplica recargos automáticos y no incluye envío de reportes ni archivos adjuntos. Los importes pendientes dependen de la carga de datos inicial.
