@@ -75,10 +75,25 @@ export function createStore(db: Firestore, identity: Identity) {
   const member = (id: string, mail = email) => doc(root(id), 'porticoMembers', mail)
   const versions = new Map<string, number>()
   const previous = new Map<string, Entry[]>()
+  async function platformAccess() {
+    const role = doc(db, 'platformAdmins', subject)
+    const grant = await getDocFromServer(role)
+    if (grant.exists()) return grant.data()?.enabled === true
+    const invite = doc(db, 'platformInvites', email)
+    if (!(await getDocFromServer(invite)).data()?.enabled) return false
+    return runTransaction(db, async (tx) => {
+      const [active, pending] = await Promise.all([tx.get(role), tx.get(invite)])
+      if (active.exists()) return active.data()?.enabled === true
+      if (!pending.data()?.enabled) return false
+      tx.set(role, { enabled: true, activated: serverTimestamp() })
+      tx.delete(invite)
+      return true
+    })
+  }
   async function getSession(): Promise<Session> {
     check(email && subject && !email.includes('/'), 'P_LOGIN')
     const [admin, grants] = await Promise.all([
-      getDocFromServer(doc(db, 'platformAdmins', subject)),
+      platformAccess(),
       getDocsFromServer(query(collectionGroup(db, 'porticoMembers'), where('email', '==', email))),
     ])
     const buildings = await Promise.all(
@@ -92,7 +107,7 @@ export function createStore(db: Firestore, identity: Identity) {
     )
     return {
       email,
-      root: admin.data()?.enabled === true,
+      root: admin,
       buildings: buildings.filter((b) => b !== null).sort((a, b) => a.name.localeCompare(b.name, 'es')),
     }
   }

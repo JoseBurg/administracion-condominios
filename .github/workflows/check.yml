@@ -24,6 +24,9 @@ jobs:
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - run: npm run e2e
+        env:
+          PORTICO_PAGES: '1'
       - run: npm run test:rules
       - run: npm run test:cloud
       - run: npm audit --omit=dev --audit-level=high

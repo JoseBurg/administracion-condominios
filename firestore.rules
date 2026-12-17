@@ -35,8 +35,19 @@ service cloud.firestore {
         && next(b).creator == request.auth.uid;
     }
     match /platformAdmins/{uid} {
-      // Solo se aprovisiona desde la consola de Firebase con una cuenta del proyecto.
+      // Solo una invitación creada con privilegios del proyecto permite el alta.
       allow get: if verified() && request.auth.uid == uid;
+      allow create: if verified() && request.auth.uid == uid
+        && get(/databases/$(database)/documents/platformInvites/$(mail())).data.enabled == true
+        && !existsAfter(/databases/$(database)/documents/platformInvites/$(mail()))
+        && request.resource.data.keys().hasOnly(['enabled','activated'])
+        && request.resource.data.enabled == true && request.resource.data.activated == request.time;
+    }
+    match /platformInvites/{key} {
+      allow get: if verified() && key == mail();
+      allow delete: if verified() && key == mail() && resource.data.enabled == true
+        && !exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.activated == request.time;
     }
     // Consulta de membresías limitada al correo verificado del usuario.
     match /{prefix=**}/porticoMembers/{key} {

@@ -34,7 +34,7 @@ export const errorText = (err: unknown) =>
 export function Logo() {
   return (
     <div className="brand">
-      <img src="/marca.svg" width="34" height="34" alt="" />
+      <img src={import.meta.env.BASE_URL + 'marca.svg'} width="34" height="34" alt="" />
       Pórtico
     </div>
   )

@@ -1,13 +1,13 @@
-# Desplegar Pórtico en Firebase
+# Operar Pórtico con GitHub Pages y Firebase
 
-El proyecto configurado es **administracion-condomini-1ab49**. Utiliza Firebase Hosting clásico, Cloud Firestore y Firebase Authentication. No requiere Cloud Functions, App Hosting, Cloud Storage ni Analytics. Comprueba las cuotas del [plan Spark](https://firebase.google.com/pricing?hl=es-419) antes de incorporar más edificios.
+El proyecto configurado es **administracion-condomini-1ab49**. GitHub Pages sirve el sitio. Cloud Firestore guarda los datos y Firebase Authentication gestiona el acceso. No requiere Cloud Functions, App Hosting, Cloud Storage ni Analytics. Comprueba las cuotas del [plan Spark](https://firebase.google.com/pricing?hl=es-419) antes de incorporar más edificios.
 
 ## 1. Preparar el proyecto
 
 1. Abre la [consola del proyecto](https://console.firebase.google.com/project/administracion-condomini-1ab49/overview). Comprueba que estés en la cuenta y el proyecto correctos.
-2. En Authentication, habilita Google con un correo de asistencia y el acceso por correo y contraseña. Autoriza los dominios que uses. Para pruebas locales con Google, añade el dominio local únicamente si lo necesitas.
-3. Crea la base de Firestore Standard con identificador `(default)` y modo de producción si no existe. La zona horaria contable es America/Santo_Domingo. Si el proyecto ya contiene otras aplicaciones, revisa todas las reglas, índices y el sitio predeterminado antes del despliegue. Las reglas incluidas solo conceden permisos para los documentos de Pórtico.
-4. En el equipo de desarrollo usa Node.js 24 LTS, npm y Java 25. Instala las dependencias con `npm ci`. La configuración de producción obtiene la clave pública de [la URL reservada de Hosting](https://firebase.google.com/docs/hosting/reserved-urls) y verifica el identificador del proyecto. No incluyas cuentas de servicio, archivos de respaldo o claves privadas en Git.
+2. En Authentication, habilita Google con un correo de asistencia y el acceso por correo y contraseña. Mantén el dominio joseburg.github.io en la lista de dominios autorizados. Para pruebas locales con Google, añade el dominio local únicamente si lo necesitas.
+3. La base existente de Firestore Standard tiene el identificador `(default)` y está en `us-east1` (Carolina del Sur, EE. UU.). La zona horaria contable es America/Santo_Domingo. La moneda es el peso dominicano.
+4. En el equipo de desarrollo usa Node.js 24 LTS, npm y Java 25. Instala las dependencias con `npm ci`. Mantén las cuentas de servicio, las copias de seguridad y las credenciales privadas fuera del repositorio.
 
 ## 2. Probar sin tocar los datos reales
 
@@ -16,29 +16,20 @@ El proyecto configurado es **administracion-condomini-1ab49**. Utiliza Firebase 
 - Para probar con el proyecto real en local, coloca `VITE_FIREBASE_API_KEY` en un archivo privado `.env.local` con la clave web de tu app de Firebase. Ejecuta `npm run dev:firebase`. Esta modalidad sí puede escribir datos reales. El archivo local está excluido de Git.
 - Para las comprobaciones automáticas, detén antes los emuladores manuales y ejecuta `npx playwright install chromium` y `npm run deploy:check`. Las pruebas usan exclusivamente datos ficticios. No uses una cuenta real en las pruebas.
 
-## 3. Publicar la web
+## 3. Actualizar el sitio y las reglas
 
-Con la sesión de tu cuenta de Google activa, ejecuta desde el proyecto
+GitHub Pages publica la raíz de la rama `main`. El archivo `.nojekyll` permite servir los archivos estáticos directamente. La portada redirige a [la aplicación](https://joseburg.github.io/administracion-condominios/app/). La [demostración](https://joseburg.github.io/administracion-condominios/preview/) funciona en memoria y carece de conexión a Firebase.
 
-```sh
-npx firebase login
-npx firebase projects:list
-npx firebase hosting:sites:list --project administracion-condomini-1ab49
-```
+1. Crea el archivo local `.env.github.local` con una línea `VITE_FIREBASE_BROWSER_KEY=valor`. Usa la clave web restringida de Pórtico para Pages que figura en las credenciales del proyecto de Google Cloud. La clave de navegador es pública en el código compilado. Limita sus orígenes a `https://joseburg.github.io/*` y al dominio de autenticación del proyecto. El acceso a los datos depende de la sesión y de las reglas de Firestore.
+2. Ejecuta `npm run deploy:check` y `npm run build:pages`. El segundo comando regenera las carpetas `app/` y `preview/`. La compilación de `npm run build` se utiliza en las pruebas y por sí sola no actualiza Pages.
+3. Si cambian las reglas o los índices, comprueba el proyecto con `npx firebase login` y `npx firebase projects:list`. Guarda una copia de las reglas anteriores. Ejecuta `npm run deploy` para comprobar el proyecto y publicar únicamente las reglas e índices de Firestore. Espera a que los índices estén activos.
+4. Revisa los cambios e incluye ambas carpetas generadas junto al código fuente en el mismo commit en `main`. Espera a que terminen **Calidad** y **pages build and deployment** en GitHub Actions. Comprueba la portada y los enlaces en una ventana privada. Para volver a una versión anterior revierte el cambio completo y verifica la compatibilidad con las reglas y datos actuales.
 
-Revisa las reglas actuales en la consola y guarda una copia antes de reemplazarlas. Comprueba que el sitio de Hosting predeterminado corresponde a Pórtico. El siguiente comando ejecuta todas las comprobaciones y, si pasan, publica las reglas, los índices y el contenido de dist en el proyecto indicado.
+## 4. Activar la administración
 
-```sh
-npm run deploy
-```
-
-La dirección esperada del sitio predeterminado es `https://administracion-condomini-1ab49.web.app`. Usa la dirección que indique Firebase al terminar. Espera a que los índices estén activos. Ningún flujo de GitHub Actions usa credenciales de producción.
-
-## 4. Autorizar a la persona responsable
-
-1. Entra en la web con Google o registra tu correo, abre el enlace de verificación y vuelve a iniciar sesión. La pantalla de espera muestra tu identificador de usuario (UID). También está en Authentication → Usuarios.
-2. Desde **Firestore Database → Datos**, en la consola del proyecto crea la colección `platformAdmins`. El ID del documento debe ser exactamente el UID de la persona responsable, sin espacios. Agrega el campo `enabled` de tipo booleano con valor `true`. Confirma el UID y el correo antes de guardar. La aplicación no puede crear ni editar estos permisos.
-3. Vuelve a la web y pulsa **Comprobar permisos**. Usa el botón **+** para crear el condominio. Define el saldo inicial, mes de apertura y cuota base. Crea sus unidades en Configuración.
+1. Abre [Pórtico](https://joseburg.github.io/administracion-condominios/app/) y pulsa **Continuar con Google**. Elige la cuenta autorizada para la administración inicial. Al verificar el correo, Pórtico consume la invitación pendiente de `platformInvites` y vincula el permiso al UID de Firebase en una misma transacción.
+2. Si ves la pantalla de espera, comprueba primero el correo seleccionado. Solo si falta la invitación, una persona con permisos en la consola de Firestore puede crear el documento `platformInvites/{correo}` con el correo exacto en minúsculas y el campo booleano `enabled` en `true`. Este permiso permite crear condominios. Pulsa **Comprobar permisos** después de recibirlo.
+3. Pulsa **Nuevo condominio** para crear el primero o **+** para agregar otro. Define el saldo inicial, mes de apertura y cuota base. Crea sus unidades en Configuración.
 4. En **Configuración → Accesos**, autoriza cada correo para ese edificio. Elige Administrador o Propietario. Para los propietarios selecciona sus unidades y el mes de inicio. La cuenta queda vinculada al UID en el primer acceso. No se envía una invitación automática.
 5. Si el titular cambia, retira los permisos anteriores y autoriza al nuevo titular con la fecha correcta. Eliminar el permiso de plataforma evita crear más edificios. Las membresías de edificios ya existentes se gestionan por separado. Para transferir la cuenta fundadora, planifica un cambio controlado en la consola y conserva otro administrador autorizado.
 

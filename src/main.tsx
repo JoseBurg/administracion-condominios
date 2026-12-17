@@ -229,7 +229,7 @@ function App() {
             </button>
           )}
           <div className="identity">
-            {demo && <span className="tag sand">Demo local</span>}
+            {demo && <span className="tag sand">Demostración</span>}
             <span className="avatar">{me.email.slice(0, 2).toUpperCase()}</span>
             <span>
               {me.email}

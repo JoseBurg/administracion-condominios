@@ -204,3 +204,19 @@ test('lote de 81 movimientos en una transacción', async () => {
   assert.equal(info.entries.length, 81)
   assert.equal(info.dues[0].paid, 813240)
 })
+test('la invitación inicial solo se consume por el correo verificado y una única vez',async()=>{
+ const mail='direccion@example.test'
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await setDoc(doc(ctx.firestore() as unknown as Firestore,'platformInvites',mail),{enabled:true})
+ })
+ const third=access('another')
+ await assertFails(getDoc(doc(third.db,'platformInvites',mail)))
+ await assertFails(setDoc(doc(third.db,'platformInvites','another@example.test'),{enabled:true}))
+ await assert.rejects(access('pending',mail,false).session(),denied)
+ const selected=access('assigned',mail)
+ await assertFails(deleteDoc(doc(selected.db,'platformInvites',mail)))
+ assert.equal((await selected.session()).root,true)
+ assert.equal((await selected.session()).root,true)
+ assert.equal((await access('reused',mail).session()).root,false)
+ await assertFails(updateDoc(doc(selected.db,'platformAdmins','assigned'),{enabled:false}))
+})

@@ -33,9 +33,8 @@ test('Firebase · registro, verificación de correo, acceso y persistencia del e
     await page.getByLabel('Contraseña', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Iniciar sesión' }).click()
     await expect(page.locator('code')).toBeVisible()
-    const uid = await page.locator('code').innerText()
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore() as unknown as Firestore, 'platformAdmins', uid), {
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, 'platformInvites', email), {
         enabled: true,
       })
     })

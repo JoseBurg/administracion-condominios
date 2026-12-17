@@ -1,6 +1,10 @@
 # Pórtico
 
-Aplicación web en español para administrar varios condominios en pesos dominicanos. La web está hecha en React y TypeScript. Usa Firebase Authentication para entrar con Google o correo verificado, Cloud Firestore para la contabilidad y Firebase Hosting para servir la aplicación. El libro de caja y las cuotas por período se calculan por separado.
+Aplicación web en español para administrar varios condominios en pesos dominicanos. La web está hecha en React y TypeScript. Usa Firebase Authentication para entrar con Google o correo verificado, Cloud Firestore para la contabilidad y GitHub Pages para publicar la aplicación. El libro de caja y las cuotas por período se calculan por separado.
+
+[Entrar a Pórtico](https://joseburg.github.io/administracion-condominios/app/) · [Explorar la demostración](https://joseburg.github.io/administracion-condominios/preview/)
+
+Para el primer ingreso, pulsa **Continuar con Google** con la cuenta autorizada en Firebase. La invitación de administración se activa una sola vez. En la demostración puedes probar los dos perfiles con datos ficticios que se restablecen al recargar. Evita introducir allí información real.
 
 ## Probar en local
 
@@ -11,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Abre [la demo local](http://127.0.0.1:5173) y elige administrador o propietario. Hay dos edificios ficticios. La demo local usa un simulador independiente con PGlite. Para probar el sistema de producción en local, sigue la sección de emuladores en la [guía de Firebase](OPERACION.md). Los cambios se pierden al reiniciarlo. El selector de identidades solo está disponible en desarrollo. No introduzcas datos reales en esta modalidad ni expongas el servidor de desarrollo a Internet.
+Abre [la demo local](http://127.0.0.1:5173) y elige administrador o propietario. Hay dos edificios ficticios. La demo local usa un simulador independiente con PGlite. Para probar el sistema de producción en local, sigue la sección de emuladores en la [guía de Firebase](OPERACION.md). Los cambios se pierden al reiniciarlo. El selector de identidades solo está disponible en las demostraciones. No introduzcas datos reales en esta modalidad ni expongas el servidor de desarrollo a Internet.
 
 ## Operación
 
@@ -24,7 +28,7 @@ Abre [la demo local](http://127.0.0.1:5173) y elige administrador o propietario.
 | Corregir, anular e importar | Sí | Sin acceso |
 | Configurar unidades, cuotas, cierres y accesos | Sí | Sin acceso |
 
-Después de [autorizar el UID inicial](OPERACION.md), la cuenta principal crea edificios con el botón **+** del encabezado. Cada persona puede tener un perfil distinto en cada edificio. Los permisos se conceden en **Configuración → Accesos**. El correo verificado se vincula al UID de Firebase al primer ingreso. Dar acceso no envía un correo automático.
+Después de [activar la invitación](OPERACION.md), la cuenta principal crea edificios con el botón **+** del encabezado. Cada persona puede tener un perfil distinto en cada edificio. Los permisos se conceden en **Configuración → Accesos**. El correo verificado se vincula al UID de Firebase al primer ingreso. Dar acceso no envía un correo automático.
 
 1. Define el primer mes contable y el saldo inmediatamente anterior. El saldo inicial se fija al crear el edificio. Revisa ambos antes de cargar el libro.
 2. Agrega las unidades. La cuota base se aplica por defecto. Puedes indicar una tarifa individual desde el primer mes de cada unidad.
@@ -55,14 +59,15 @@ npm run deploy:check
 
 También puedes usar Chrome instalado definiendo `CHROME_CHANNEL=chrome`. La comprobación compila, prueba la demo, comprueba las reglas de acceso y ejecuta un registro completo contra emuladores. GitHub Actions usa datos ficticios y no publica en Firebase.
 
-## Instalar en Firebase
+## Publicar en GitHub Pages y configurar Firebase
 
 Lee [la guía de despliegue y operación](OPERACION.md) antes de registrar datos. El proyecto de destino es `administracion-condomini-1ab49`. La versión de producción solo se conecta al proyecto configurado. Permite crear cuentas, verificar el correo y recuperar contraseñas. El registro por sí solo no da acceso a ningún edificio.
 
 - `src/cloud/` administra la sesión, las transacciones de Firestore y las vistas por perfil.
-- `firestore.rules` e `firestore.indexes.json` definen las reglas e índices. `firebase.json` configura el alojamiento.
+- `firestore.rules` e `firestore.indexes.json` definen las reglas e índices. `firebase.json` configura Firestore y los emuladores.
 - `src/` incluye vistas, controles, importación y reportes.
-- `worker/schema.ts` valida los comandos. `worker/api.ts`, `db/` y `dev/` se usan solo en la demo local.
+- `worker/schema.ts` valida los comandos. `worker/api.ts` y `db/` se usan en la demo local. En `dev/` se preparan los datos ficticios y el almacenamiento en memoria de la demo web.
+- `npm run build:pages` compila la aplicación en `app/` y la demostración en `preview/`. GitHub Pages las publica desde la raíz de `main`.
 - `tests/` y `e2e/` contienen las pruebas.
 
 La aplicación registra importes y moras cobradas. No procesa pagos bancarios, no aplica recargos automáticos y no incluye envío de reportes ni archivos adjuntos. Los importes pendientes dependen de la carga de datos inicial.

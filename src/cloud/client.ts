@@ -33,12 +33,10 @@ async function settings(): Promise<FirebaseOptions> {
     }
   if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_API_KEY)
     return { ...project, apiKey: import.meta.env.VITE_FIREBASE_API_KEY }
-  // Hosting suministra su propia clave web. No se necesita un secreto dentro del repositorio.
-  const reply = await fetch('/__/firebase/init.json', { cache: 'no-store' })
-  const data = await reply.json().catch(() => null)
-  if (!reply.ok || !data?.apiKey || data.projectId !== project.projectId)
-    throw new ApiError('Este sitio debe publicarse en Firebase Hosting del proyecto de Pórtico.')
-  return { ...project, apiKey: data.apiKey }
+  const apiKey = import.meta.env.VITE_FIREBASE_BROWSER_KEY
+  if (!apiKey)
+    throw new ApiError('Falta la configuración web del sitio. Contacta con la administración.')
+  return { ...project, apiKey }
 }
 export type LoginAction = 'google' | 'password' | 'register' | 'reset'
 export async function connect() {

@@ -12,13 +12,15 @@
     "test": "node --test --test-concurrency=1 tests/*.test.ts",
     "e2e": "playwright test",
     "check": "npm run build && npm run test",
-    "deploy": "npm run deploy:check && firebase deploy --only firestore:rules,firestore:indexes,hosting --project administracion-condomini-1ab49",
+    "deploy": "npm run deploy:check && firebase deploy --only firestore:rules,firestore:indexes --project administracion-condomini-1ab49",
     "deploy:check": "npm run check && npm run test:rules && npm run e2e && npm run test:cloud",
     "dev:firebase": "vite --mode firebase",
     "dev:emulator": "vite --mode emulator",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-portico",
     "test:rules": "firebase emulators:exec --only firestore --project demo-portico \"node --test tests/cloud/*.test.ts\"",
-    "test:cloud": "firebase emulators:exec --only auth,firestore --project demo-portico \"npm run e2e\""
+    "test:cloud": "firebase emulators:exec --only auth,firestore --project demo-portico \"npm run e2e\"",
+    "build:pages": "npm run build:demo && node scripts/preview.mjs --github",
+    "build:demo": "node scripts/preview.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",

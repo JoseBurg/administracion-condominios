@@ -1463,3 +1463,24 @@ fieldset {
 code {
   overflow-wrap: anywhere;
 }
+.demo-link {
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--pine);
+  text-underline-offset: 3px;
+  padding-top: 13px;
+  border-top: 1px solid var(--edge);
+}
+@media (max-width: 420px) {
+  .welcome {
+    background-size: 49% auto;
+  }
+  .welcome h1 {
+    max-width: 92%;
+    font-size: 22px;
+  }
+  .access {
+    gap: 14px;
+    padding: 22px 20px;
+  }
+}

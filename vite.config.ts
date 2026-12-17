@@ -1,15 +1,48 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { handle, json } from './worker/api.ts'
 import type { seed } from './dev/seed.ts'
 
-// La simulación pertenece únicamente al servidor de desarrollo en loopback.
-export default defineConfig({
+// La demostración estática sustituye Firestore por un almacén en memoria.
+export default defineConfig(({ mode }) => ({
+  resolve: {
+    alias:
+      mode === 'pages'
+        ? {
+            'firebase/firestore': fileURLToPath(new URL('./dev/memory.ts', import.meta.url)),
+            '@fontsource-variable/inter/index.css': fileURLToPath(
+              new URL('./dev/font.css', import.meta.url),
+            ),
+          }
+        : mode === 'github'
+          ? ({
+              '@fontsource-variable/inter/index.css': fileURLToPath(
+                new URL('./dev/font.css', import.meta.url),
+              ),
+            } as Record<string, string>)
+          : undefined,
+  },
   server: {
     host: '127.0.0.1',
     strictPort: true,
     fs: { deny: ['**/.env*', '**/.dev.vars*', '**/.git/**', '**/private/**'] },
   },
   plugins: [
+    {
+      name: 'portico-entry',
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html) {
+          return html
+            .replace(
+              /<!-- pages:start -->[\s\S]*?<!-- pages:end -->/,
+              '<script type="module" src="/src/main.tsx"></script>',
+            )
+            .replace('./app/marca.svg', '/marca.svg')
+            .replace('<a href="./app/">Abrir Pórtico</a>', '')
+        },
+      },
+    },
     {
       name: 'portico-local',
       apply: (_, env) => env.command === 'serve' && env.mode === 'development',
@@ -51,4 +84,4 @@ export default defineConfig({
       },
     },
   ],
-})
+}))

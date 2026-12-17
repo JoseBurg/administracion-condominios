@@ -68,7 +68,9 @@ export function Login({
           </h2>
           <p>
             {demo
-              ? 'Entorno local con dos edificios ficticios. Los cambios se reinician al detener el servidor.'
+              ? import.meta.env.MODE === 'pages'
+                ? 'Prueba ambos perfiles con datos ficticios. Los cambios se pierden al recargar. Evita usar información real.'
+                : 'Entorno local con dos edificios ficticios. Los cambios se reinician al detener el servidor.'
               : mode === 'register'
                 ? 'La administración debe autorizar tu correo antes de que puedas consultar un edificio.'
                 : mode === 'reset'
@@ -173,6 +175,16 @@ export function Login({
                 )}
               </div>
             </>
+          )}
+          {import.meta.env.MODE === 'github' && (
+            <a className="demo-link" href="../preview/">
+              Explorar una demostración con datos ficticios
+            </a>
+          )}
+          {import.meta.env.MODE === 'pages' && (
+            <a className="demo-link" href="../app/">
+              Volver al acceso de mi condominio
+            </a>
           )}
         </div>
       </div>
