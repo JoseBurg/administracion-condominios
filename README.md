@@ -37,6 +37,18 @@ Después de [activar la invitación](OPERACION.md), la cuenta principal crea edi
 5. En **Reportes**, elige un mes o **Todo el año**. Puedes guardar un PDF desde la impresión del navegador o descargar un CSV en UTF-8. El libro y las cuotas tienen exportaciones propias.
 6. Revisa los movimientos y el respaldo antes de cerrar caja. El cierre abarca meses completos ya terminados y es irreversible desde la interfaz. Un cobro posterior puede aplicarse a una cuota anterior sin tocar la caja cerrada.
 
+## Cuotas cobradas antes de la apertura
+
+El saldo inicial es el efectivo que había antes de comenzar el libro. Para una cuota del primer mes cobrada antes de esa fecha, el administrador puede usar estas opciones mientras el mes esté abierto.
+
+- Si ya se registró en el primer mes, abre **Movimientos → cobro → Ya incluido en el saldo inicial**. Confirma el pago completo. El ingreso sale de caja y el apartamento conserva el importe aplicado. El saldo inicial queda intacto. También puedes abrir el recibo desde **Cuotas → Ver cobro**.
+- Si la cuota sigue pendiente y nunca registraste el cobro, selecciona **Cuotas → Ya pagada**. Puedes indicar el importe anterior a la apertura, incluso si fue parcial.
+- Si aplicaste un anticipo por error, selecciona **Cuotas → Ver cobro → Eliminar aplicación**. Se elimina el crédito de la unidad sin tocar la caja. Para anular un movimiento ordinario y quitar también el pago del apartamento, abre el movimiento y pulsa **Anular**.
+
+## Moras y reportes
+
+Para un recibo de RD$ 6,090.75 que contiene RD$ 290.75 de mora, elige **Cuota y mora** e indica el total recibido y la mora incluida. Los reportes mensual y anual muestran RD$ 5,800.00 en Cuota y RD$ 290.75 en Mora. El ingreso total sigue siendo RD$ 6,090.75. Si se desconoce la mora, se muestra el pago completo en **Cuota y mora sin desglose**. Usa **Movimientos → cobro → Corregir** para completar el dato antes de cerrar el mes.
+
 ## Importación desde Excel
 
 Copia las cinco columnas consecutivas y pégalas en **Movimientos → Importar**. Se pueden previsualizar hasta 500 filas por lote, separadas por tabulaciones, con encabezado opcional que comience por Fecha.

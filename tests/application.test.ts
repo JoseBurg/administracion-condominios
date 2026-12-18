@@ -110,6 +110,38 @@ test('autenticación y límites entre carteras, unidades y perfiles', async () =
   await root({ op: 'revoke', building: a, email: 'dueno@example.test' })
   await call('resident', { op: 'view', building: a, period: m }, 403)
 })
+test('cuota y mora, crédito de apertura y reversión sin alterar caja', async () => {
+  const building = await create('Edificio de apertura')
+  await root({ op: 'unit', building, label: 'A', starts: m, amount: null })
+  const unit = (await view('manager', building)).units[0].id
+  const combined = { ...fee(unit, 10780), category: 'Cuota y mora', fine: 780 }
+  await root({ op: 'post', building, entries: [combined] })
+  const initial = await view('manager', building)
+  assert.deepEqual(
+    initial.groups.map((r) => [r.key, r.income]),
+    [
+      ['Cuota', 10000],
+      ['Mora', 780],
+    ],
+  )
+  await root({
+    op: 'correct',
+    building,
+    entry: null,
+    target: combined.id,
+    reason: 'Incluida en apertura',
+    inOpening: true,
+  })
+  const paid = await view('manager', building)
+  assert.equal(paid.entries.length + paid.groups.length, 0)
+  assert.equal(paid.dues[0].paid, 10000)
+  assert.equal(paid.dues[0].fine, 780)
+  assert.equal((await view('manager', building, next)).opening, 134)
+  await root({ op: 'removeOpening', building, target: combined.id, reason: 'Corregir crédito' })
+  assert.equal((await view('manager', building)).dues[0].paid, 0)
+  await root({ op: 'opening', building, unit, amount: 4550 })
+  assert.equal((await view('manager', building)).dues[0].paid, 4550)
+})
 test('abonos, anticipos, reporte anual, tarifas, duplicados y cierre de caja', async () => {
   const building = await create('Cedros')
   await root({ building, op: 'unit', label: '3', starts: m, amount: null })

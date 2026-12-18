@@ -894,6 +894,13 @@ fieldset {
   font-weight: 600;
   color: var(--pine);
 }
+.due-options .link {
+  display: flex;
+  margin-left: auto;
+}
+.due-options .link + .link {
+  margin-top: 7px;
+}
 .paper {
   padding: 34px clamp(18px, 5vw, 78px);
 }
@@ -907,8 +914,14 @@ fieldset {
   padding-bottom: 22px;
   border-bottom: 2px solid var(--pine);
 }
-.letterhead h2 {
-  font-size: 24px;
+.letterhead > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.paper .letterhead h2 {
+  font-size: clamp(25px, 3.2vw, 30px);
+  margin-bottom: 4px;
+  color: #163d35;
 }
 .letterhead span {
   color: var(--muted);
@@ -1171,9 +1184,6 @@ fieldset {
   .plot {
     height: 140px;
   }
-  .letterhead .brand {
-    display: none;
-  }
   .login {
     padding: 14px;
   }
@@ -1356,9 +1366,6 @@ fieldset {
   .chart-info {
     font-size: 11px;
   }
-  .letterhead h2 {
-    font-size: 20px;
-  }
   .page-title .actions > .secondary {
     order: 2;
   }
@@ -1399,8 +1406,8 @@ fieldset {
     border: 0;
     box-shadow: none;
   }
-  .letterhead .brand {
-    display: flex;
+  .paper .letterhead h2 {
+    font-size: 20pt;
   }
   .line,
   .paper td,

@@ -82,6 +82,9 @@ const actions: Record<string, string> = {
   revoke: 'Retiro de permisos',
   post: 'Registro de movimientos',
   correct: 'Corrección o anulación',
+  opening: 'Cuota pagada en el saldo inicial',
+  moveOpening: 'Cobro retirado de caja por estar en el saldo inicial',
+  removeOpening: 'Aplicación del saldo inicial eliminada',
   close: 'Cierre de caja',
 }
 export function Settings({ v, b, save, email }: { v: View; b: Building; save: Save; email: string }) {

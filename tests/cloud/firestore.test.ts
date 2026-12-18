@@ -192,6 +192,102 @@ test('tarifas, abonos, anticipos, correcciones, cierre y conflicto de revisión'
   await assertFails(updateDoc(doc(a.db, 'buildings/' + building + '/books/' + prior), { rows: [] }))
   await assertFails(deleteDoc(doc(a.db, 'buildings/' + building)))
 })
+test('saldo inicial, desglose de moras, límites por unidad y cierre', async () => {
+  const a = access('manager'),
+    p = access('cuotas'),
+    late = access('posterior')
+  const { id: building } = await a.call<{ id: string }>({ ...setup, starts: prior, opening: 510000 })
+  for (const label of ['1', '2']) {
+    await a.view(building, prior)
+    await a.call({ op: 'unit', building, label, starts: prior, amount: null })
+  }
+  const [u, v] = (await a.view(building, prior)).units
+  for (const [email, since] of [
+    ['cuotas@example.test', prior],
+    ['posterior@example.test', month],
+  ]) {
+    await a.view(building, prior)
+    await a.call({ op: 'grant', building, email, units: [u.id], since, role: 'owner' })
+  }
+  await p.session()
+  await late.session()
+  const combined: Entry = {
+    ...fee(u.id, 210075),
+    date: prior + '-01',
+    period: prior,
+    category: 'Cuota y mora',
+    fine: 10075,
+  }
+  const other = { ...combined, id: crypto.randomUUID(), unit: v.id, fine: null }
+  const single: Entry = { ...fee(v.id, 5000), category: 'Mora', date: prior + '-02', period: prior }
+  await a.view(building, prior)
+  await a.call({ op: 'post', building, entries: [combined, other, single], allowDuplicate: false })
+  const own = await p.view(building, prior)
+  assert.deepEqual(Object.fromEntries(own.groups.map((r) => [r.key, r.income])), {
+    Cuota: 200000,
+    Mora: 15075,
+    'Cuota y mora': 210075,
+  })
+  assert.equal(own.buckets[0].income, 420150)
+  const annual = await a.view(building, prior.slice(0, 4))
+  assert.equal(annual.groups.find((r) => r.key === 'Mora')?.income, 15075)
+  const shiftReceipt = {
+    op: 'correct',
+    building,
+    target: combined.id,
+    reason: 'Incluido en la apertura',
+    entry: null,
+    inOpening: true,
+  } as const
+  await assert.rejects(p.call(shiftReceipt), denied)
+  await assert.rejects(a.call({ ...shiftReceipt, target: other.id }), { code: 'P_PERIOD' })
+  await a.call(shiftReceipt)
+  const initial = await a.view(building, prior)
+  assert.equal(initial.history[0].action, 'moveOpening')
+  assert.equal(initial.opening, 510000)
+  assert.equal(initial.entries.length, 2)
+  assert.equal(initial.groups.find((r) => r.key === 'Mora')?.income, 5000)
+  assert.equal(
+    initial.groups.some((r) => r.key === 'Cuota'),
+    false,
+  )
+  const paid = await p.view(building, prior)
+  assert.equal(paid.entries.length, 0)
+  assert.deepEqual([paid.dues[0].paid, paid.dues[0].fine, paid.dues[0].early], [200000, 10075, 200000])
+  assert.equal((await a.view(building)).opening, 725075)
+  const key = 'buildings/' + building + '/openingCredits/' + combined.id
+  await assertFails(getDoc(doc(late.db, key)))
+  await assertFails(deleteDoc(doc(p.db, key)))
+  await assertFails(
+    setDoc(doc(p.db, key + 'x'), { id: combined.id + 'x', amount: 99, unit: u.id, fine: null }),
+  )
+  const remove = {
+    op: 'removeOpening',
+    building,
+    target: combined.id,
+    reason: 'Revertir aplicación',
+  } as const
+  await a.call(remove)
+  const removed = await a.view(building, prior)
+  assert.equal(removed.dues[0].paid, 0)
+  assert.equal(removed.opening, initial.opening)
+  await a.call({ op: 'opening', building, amount: 12300, unit: v.id })
+  const applied = await a.view(building, prior)
+  assert.equal(applied.dues[1].paid, 12300)
+  await assertFails(
+    getDoc(
+      doc(p.db, 'buildings/' + building + '/openingCredits/' + applied.dues[1].openingCredits![0].id),
+    ),
+  )
+  await a.call({ op: 'close', building, through: prior })
+  await a.view(building, prior)
+  await assert.rejects(a.call({ op: 'opening', building, unit: u.id, amount: 10000 }), {
+    code: 'P_LOCKED',
+  })
+  await assert.rejects(a.call({ ...remove, target: applied.dues[1].openingCredits![0].id }), {
+    code: 'P_LOCKED',
+  })
+})
 test('lote de 81 movimientos en una transacción', async () => {
   const a = access('manager')
   const { id: building } = await a.call<{ id: string }>(setup)
@@ -204,19 +300,21 @@ test('lote de 81 movimientos en una transacción', async () => {
   assert.equal(info.entries.length, 81)
   assert.equal(info.dues[0].paid, 813240)
 })
-test('la invitación inicial solo se consume por el correo verificado y una única vez',async()=>{
- const mail='direccion@example.test'
- await env.withSecurityRulesDisabled(async ctx=>{
-  await setDoc(doc(ctx.firestore() as unknown as Firestore,'platformInvites',mail),{enabled:true})
- })
- const third=access('another')
- await assertFails(getDoc(doc(third.db,'platformInvites',mail)))
- await assertFails(setDoc(doc(third.db,'platformInvites','another@example.test'),{enabled:true}))
- await assert.rejects(access('pending',mail,false).session(),denied)
- const selected=access('assigned',mail)
- await assertFails(deleteDoc(doc(selected.db,'platformInvites',mail)))
- assert.equal((await selected.session()).root,true)
- assert.equal((await selected.session()).root,true)
- assert.equal((await access('reused',mail).session()).root,false)
- await assertFails(updateDoc(doc(selected.db,'platformAdmins','assigned'),{enabled:false}))
+test('la invitación inicial solo se consume por el correo verificado y una única vez', async () => {
+  const mail = 'direccion@example.test'
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore() as unknown as Firestore, 'platformInvites', mail), {
+      enabled: true,
+    })
+  })
+  const third = access('another')
+  await assertFails(getDoc(doc(third.db, 'platformInvites', mail)))
+  await assertFails(setDoc(doc(third.db, 'platformInvites', 'another@example.test'), { enabled: true }))
+  await assert.rejects(access('pending', mail, false).session(), denied)
+  const selected = access('assigned', mail)
+  await assertFails(deleteDoc(doc(selected.db, 'platformInvites', mail)))
+  assert.equal((await selected.session()).root, true)
+  assert.equal((await selected.session()).root, true)
+  assert.equal((await access('reused', mail).session()).root, false)
+  await assertFails(updateDoc(doc(selected.db, 'platformAdmins', 'assigned'), { enabled: false }))
 })

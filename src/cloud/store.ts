@@ -16,7 +16,15 @@ import {
   type DocumentReference,
 } from 'firebase/firestore'
 import { command, type Command } from '../../worker/schema.ts'
-import { nowMonth, today, total, type Entry, type Session, type Log } from '../model.ts'
+import {
+  nowMonth,
+  today,
+  total,
+  type Entry,
+  type OpeningCredit,
+  type Session,
+  type Log,
+} from '../model.ts'
 import {
   assemble,
   range,
@@ -119,7 +127,8 @@ export function createStore(db: Firestore, identity: Identity) {
     const { first, last } = range(b, m, period)
     const between = (name: string, field: string) =>
       query(collection(ref, name), where(field, '>=', first), where(field, '<=', last))
-    const [homes, books, payments, reports, grants, history] = await Promise.all([
+    const credits = collection(ref, 'openingCredits')
+    const [homes, books, payments, reports, grants, history, openingCredits] = await Promise.all([
       admin
         ? list<Home>(collection(ref, 'units'))
         : Promise.all(m.units.map((u) => fetchOne<Home>(doc(ref, 'units', u)))),
@@ -140,13 +149,20 @@ export function createStore(db: Firestore, identity: Identity) {
       list<Summary>(between('reports', 'month')),
       admin ? list<Permission>(collection(ref, 'porticoMembers')) : [],
       admin ? list<Log>(query(collection(ref, 'history'), orderBy('version', 'desc'), limit(100))) : [],
+      first !== b.starts
+        ? []
+        : admin
+          ? list<OpeningCredit>(credits)
+          : Promise.all(
+              m.units.map((u) => list<OpeningCredit>(query(credits, where('unit', '==', u)))),
+            ).then((x) => x.flat()),
     ])
     const rows = books.flatMap((x) => x.rows)
     const latest = await fetchOne<Property>(ref)
     check(b.version === latest.version, 'P_STALE')
     versions.set(id, b.version)
     previous.set(id, rows)
-    return assemble(b, m, period, homes, rows, payments, reports, grants, history)
+    return assemble(b, m, period, homes, rows, payments, reports, grants, history, openingCredits)
   }
   async function write(c: Write) {
     const creating = c.op === 'create'
@@ -156,7 +172,7 @@ export function createStore(db: Firestore, identity: Identity) {
     const newUnit = uid()
     // Las consultas de prevalidación se protegen con la revisión que leyó la interfaz.
     const units =
-      creating || !['unit', 'changeUnit', 'rate', 'grant', 'correct', 'post'].includes(c.op)
+      creating || !['unit', 'changeUnit', 'rate', 'grant', 'correct', 'post', 'opening'].includes(c.op)
         ? []
         : await list<Home>(collection(ref, 'units'))
     const matching = (key: string | null) => units.find((u) => u.id === key)
@@ -281,6 +297,23 @@ export function createStore(db: Firestore, identity: Identity) {
             }
             break
           }
+          case 'opening': {
+            check(!b.closed, 'P_LOCKED')
+            check(matching(c.unit)?.starts === b.starts, 'P_UNIT')
+            const credit: OpeningCredit = { id: changeId, unit: c.unit, amount: c.amount, fine: null }
+            tx.set(doc(ref, 'openingCredits', credit.id), credit)
+            detail.credit = credit
+            break
+          }
+          case 'removeOpening': {
+            check(!b.closed, 'P_LOCKED')
+            const receipt = doc(ref, 'openingCredits', c.target)
+            const saved = await tx.get(receipt)
+            check(saved.exists(), 'P_STALE')
+            detail.previous = saved.data()
+            tx.delete(receipt)
+            break
+          }
           case 'correct':
           case 'post': {
             if (c.op === 'correct' && !original) throw Error('P_STALE')
@@ -302,6 +335,25 @@ export function createStore(db: Firestore, identity: Identity) {
               const current = books.get(original.date.slice(0, 7))!
               const i = current.findIndex((e) => e.id === original.id)
               if (i === -1) throw Error('P_STALE')
+              if (c.op === 'correct' && c.inOpening) {
+                check(!b.closed, 'P_LOCKED')
+                check(
+                  original.date.slice(0, 7) === b.starts &&
+                    original.period === b.starts &&
+                    !!original.unit &&
+                    (original.category === 'Cuota' ||
+                      (original.category === 'Cuota y mora' && !!original.fine)),
+                  'P_PERIOD',
+                )
+                const credit: OpeningCredit = {
+                  id: original.id,
+                  unit: original.unit!,
+                  amount: original.amount,
+                  fine: original.fine,
+                }
+                tx.set(doc(ref, 'openingCredits', credit.id), credit)
+                detail.credit = credit
+              }
               current.splice(i, 1)
               if (original.unit) tx.delete(doc(ref, 'payments', original.id))
               detail.previous = original
@@ -350,7 +402,7 @@ export function createStore(db: Firestore, identity: Identity) {
       tx.set(eventRef, {
         actor: email,
         uid: subject,
-        action: c.op,
+        action: c.op === 'correct' && c.inOpening ? 'moveOpening' : c.op,
         version: b.version,
         at: new Date().toISOString(),
         created: time,

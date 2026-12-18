@@ -82,13 +82,18 @@ export const command = z.discriminatedUnion('op', [
     entries: z.array(entry).min(1).max(500),
     allowDuplicate: z.boolean().default(false),
   }),
-  z.strictObject({
-    op: z.literal('correct'),
-    building: uuid,
-    target: uuid,
-    reason,
-    entry: entry.nullable(),
-  }),
+  z.strictObject({ op: z.literal('opening'), building: uuid, unit: uuid, amount }),
+  z.strictObject({ op: z.literal('removeOpening'), building: uuid, target: uuid, reason }),
+  z
+    .strictObject({
+      op: z.literal('correct'),
+      building: uuid,
+      target: uuid,
+      reason,
+      entry: entry.nullable(),
+      inOpening: z.literal(true).optional(),
+    })
+    .refine((r) => !r.inOpening || r.entry === null),
   z.strictObject({ op: z.literal('close'), building: uuid, through: month }),
 ])
 export type Command = z.infer<typeof command>

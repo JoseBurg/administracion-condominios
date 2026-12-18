@@ -342,7 +342,7 @@ function App() {
               ) : tab === 1 ? (
                 <Entries v={data} edit={edit} />
               ) : tab === 2 ? (
-                <Dues v={data} register={(d) => edit(undefined, d)} />
+                <Dues v={data} b={b} save={save} edit={edit} register={(d) => edit(undefined, d)} />
               ) : tab === 3 ? (
                 <Report b={b} v={data} period={period} />
               ) : admin ? (

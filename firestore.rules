@@ -112,6 +112,20 @@ service cloud.firestore {
         allow create: if editing(b) && validUnit(request.resource.data) && openMonth(b,request.resource.data.starts);
         allow update: if editing(b) && validUnit(request.resource.data) && request.resource.data.starts == resource.data.starts;
       }
+      // Anticipos ya incluidos en la apertura. No son movimientos del libro.
+      match /openingCredits/{credit} {
+        allow read: if admin(b) || (belongs(b) && membership(b).since == current(b).starts
+          && resource.data.unit in membership(b).units);
+        allow create: if editing(b) && current(b).closed == null
+          && request.resource.data.keys().hasOnly(['id','unit','amount','fine'])
+          && request.resource.data.id == credit && request.resource.data.unit is string
+          && get(/databases/$(database)/documents/buildings/$(b)/units/$(request.resource.data.unit)).data.starts == current(b).starts
+          && request.resource.data.amount is int && request.resource.data.amount > 0
+          && request.resource.data.amount <= 99999999999
+          && (request.resource.data.fine == null || (request.resource.data.fine is int
+            && request.resource.data.fine > 0 && request.resource.data.fine < request.resource.data.amount));
+        allow delete: if editing(b) && current(b).closed == null;
+      }
       match /books/{month} {
         allow read: if admin(b);
         allow create,update: if editing(b) && openMonth(b,month)

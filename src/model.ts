@@ -41,6 +41,12 @@ export type Entry = {
   description: string
   fine: number | null
 }
+export type OpeningCredit = {
+  id: string
+  unit: string
+  amount: number
+  fine: number | null
+}
 export type Due = {
   unit: string
   month: string
@@ -50,6 +56,7 @@ export type Due = {
   pending: number
   early: number
   late: number
+  openingCredits?: OpeningCredit[]
 }
 export type Log = { at: string; actor: string; action: string; detail: Record<string, unknown> }
 export type Bucket = { key: string; income: number; expense: number }

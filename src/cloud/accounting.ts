@@ -7,6 +7,7 @@ import {
   type Member,
   type Unit,
   type Entry,
+  type OpeningCredit,
   rateAt,
   nowMonth,
   shift,
@@ -44,11 +45,20 @@ function grouped(list: Bucket[]) {
   return [...totals.values()].sort((a, b) => a.key.localeCompare(b.key))
 }
 export function summarizeMonth(month: string, rows: Entry[]): Summary {
-  const by = (key: (e: Entry) => string) =>
-    grouped(
-      rows.map((r) => ({ key: key(r), income: Math.max(0, r.amount), expense: Math.max(0, -r.amount) })),
-    )
-  return { month, groups: by((e) => e.category), buckets: by((e) => e.date) }
+  const bucket = (key: string, amount: number) => ({
+    key,
+    income: Math.max(0, amount),
+    expense: Math.max(0, -amount),
+  })
+  // El recibo se registra una sola vez en caja. Solo se reparte en el desglose.
+  const groups = grouped(
+    rows.flatMap((r) =>
+      r.category === 'Cuota y mora' && r.fine && r.fine > 0 && r.fine < r.amount
+        ? [bucket('Cuota', r.amount - r.fine), bucket('Mora', r.fine)]
+        : [bucket(r.category, r.amount)],
+    ),
+  )
+  return { month, groups, buckets: grouped(rows.map((r) => bucket(r.date, r.amount))) }
 }
 export function range(b: Property, member: Permission, period: string) {
   const annual = period.length === 4
@@ -72,6 +82,7 @@ export function assemble(
   reports: Summary[],
   members: Permission[],
   history: Log[],
+  openingCredits: OpeningCredit[] = [],
 ): View {
   const { annual, months, from, until, first } = range(b, m, period)
   const admin = m.role === 'admin'
@@ -109,6 +120,15 @@ export function assemble(
         pending: 0,
         early: 0,
         late: 0,
+      }
+      if (month === b.starts) {
+        d.openingCredits = openingCredits.filter((item) => item.unit === u.id)
+        for (const credit of d.openingCredits) {
+          const fee = credit.amount - (credit.fine ?? 0)
+          d.paid += fee
+          d.early += fee
+          d.fine += credit.fine ?? 0
+        }
       }
       for (const r of paid.get(u.id + ':' + month) ?? []) {
         if (r.category === 'Mora') {

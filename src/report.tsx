@@ -1,10 +1,18 @@
+import { useEffect } from 'react'
 import { Download, Printer } from 'lucide-react'
 import { shortDate, periodName, today, num, summarize, type Building, type View } from './model.ts'
-import { CardTitle, Logo, download, Empty } from './ui.tsx'
+import { CardTitle, download, Empty } from './ui.tsx'
 export function Report({ v, b, period }: { v: View; b: Building; period: string }) {
   const { incoming, outgoing, net, closing } = summarize(v)
   const annual = period.length === 4
   const title = 'Reporte ' + (annual ? 'anual' : 'mensual') + ' · ' + periodName(period)
+  useEffect(() => {
+    const original = document.title
+    document.title = b.name + ' · ' + title
+    return () => {
+      document.title = original
+    }
+  }, [b.name, title])
   const summary: [string, number][] = [
     ['Saldo inicial', v.opening],
     ['Ingresos', incoming],
@@ -17,6 +25,7 @@ export function Report({ v, b, period }: { v: View; b: Building; period: string 
   const periodLabel =
     shortDate(v.from) + ' – ' + shortDate(v.until > today() && today() >= v.from ? today() : v.until)
   const mix = v.groups.find((g) => g.key === 'Cuota y mora')
+  const category = (key: string) => (key === 'Cuota y mora' ? 'Cuota y mora sin desglose' : key)
   const owner = v.role === 'owner'
   let balance = v.opening
   const trend = v.buckets.map((x) => ({ ...x, balance: (balance += x.income - x.expense) }))
@@ -29,7 +38,7 @@ export function Report({ v, b, period }: { v: View; b: Building; period: string 
         ...summary.map(([s, n]) => [s, n / 100]),
         [],
         ['Categoría', 'Ingresos', 'Gastos'],
-        ...v.groups.map((g) => [g.key, g.income / 100, g.expense / 100]),
+        ...v.groups.map((g) => [category(g.key), g.income / 100, g.expense / 100]),
         [],
         ['Período', 'Ingresos', 'Gastos', 'Saldo'],
         ...trend.map((t) => [t.key, t.income / 100, t.expense / 100, t.balance / 100]),
@@ -55,7 +64,6 @@ export function Report({ v, b, period }: { v: View; b: Building; period: string 
             <h2>{b.name}</h2>
             <span>{b.address}</span>
           </div>
-          <Logo />
         </div>
         <div className="line">
           <div>
@@ -81,7 +89,7 @@ export function Report({ v, b, period }: { v: View; b: Building; period: string 
                   return (
                     <div className="bar-row" key={g.key}>
                       <div>
-                        {g.key}
+                        {category(g.key)}
                         <strong>{num(n)}</strong>
                       </div>
                       <div className="track">
@@ -119,11 +127,13 @@ export function Report({ v, b, period }: { v: View; b: Building; period: string 
         </div>
         <div className="report-note">
           Caja general por fecha de movimiento.{' '}
-          {mix ? 'La categoría «Cuota y mora» incluye ambos conceptos. ' : ''}Los pagos anticipados
-          aparecen en el período en que se recibieron.{' '}
+          {mix
+            ? 'Los pagos sin desglose se incluyen una sola vez en ingresos hasta que se indique la mora. '
+            : ''}
+          Los pagos anticipados aparecen en el período en que se recibieron.{' '}
           {owner ? 'El reporte omite datos individuales.' : ''}
         </div>
-        <div className="report-note">Generado el {shortDate(today())} · Pórtico</div>
+        <div className="report-note">Generado el {shortDate(today())}</div>
       </article>
     </>
   )

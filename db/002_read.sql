@@ -36,9 +36,15 @@ begin
    left join actual a on a.key=to_char(d,'YYYY-MM')
    where yr
  ),
+ parts as (
+   select case when fine is not null then 'Cuota' else category end as category,
+     amount-coalesce(fine,0) as amount from cash
+   union all
+   select 'Mora',fine from cash where fine is not null
+ ),
  groups as (
    select category as key,sum(greatest(amount,0)) as income,-sum(least(0,amount)) as expense
-   from cash group by 1
+   from parts group by 1
  ),
  dues as (
    select u.id as unit,d::date as mon,
@@ -47,6 +53,11 @@ begin
    from visible u cross join generate_series(first_day::timestamp,(last_day-1)::timestamp, interval '1 month') s(d)
    where d>=u.starts and (u.ends is null or d<=u.ends)
      and (not yr or d<=now() at time zone 'America/Santo_Domingo')
+ ),
+ opening_payments as (
+   select unit,sum(amount-coalesce(fine,0)) as paid,sum(coalesce(fine,0)) as fine,
+     jsonb_agg(jsonb_build_object('id',id,'unit',unit,'amount',amount,'fine',fine) order by id) as credits
+   from opening_credits where building=b.id and first_day=b.starts and (is_admin or unit=any(m.units)) group by unit
  ),
  applied as (
    select e.unit,e.period,
@@ -67,9 +78,10 @@ begin
    'buckets',array(select to_jsonb(s) from series s order by key),
    'groups',array(select to_jsonb(g) from groups g order by g.expense+g.income desc),
    'dues',array(select jsonb_build_object('unit',d.unit,'month',to_char(mon,'YYYY-MM'),'expected',expected,
-     'paid',coalesce(a.paid,0),'fine',coalesce(a.fine,0),'pending',coalesce(a.pending,0),
-     'early',coalesce(a.early,0),'late',coalesce(a.late,0))
-     from dues d left join applied a on a.unit=d.unit and a.period=d.mon order by mon desc,d.unit),
+     'paid',coalesce(a.paid,0)+coalesce(o.paid,0),'fine',coalesce(a.fine,0)+coalesce(o.fine,0),'pending',coalesce(a.pending,0),
+     'early',coalesce(a.early,0)+coalesce(o.paid,0),'late',coalesce(a.late,0),'openingCredits',coalesce(o.credits,'[]'::jsonb))
+     from dues d left join applied a on a.unit=d.unit and a.period=d.mon
+     left join opening_payments o on d.unit=o.unit and d.mon=b.starts order by mon desc,d.unit),
    'rates',array(select jsonb_build_object('unit',unit,'since',to_char(since,'YYYY-MM'),'amount',amount) from rates where building=b.id and is_admin order by since desc,unit nulls first),
    'members',array(select jsonb_build_object('email',email,'role',role,'since',to_char(since,'YYYY-MM'),'units',units,'bound',subject is not null) from members where building=b.id and is_admin order by role,email),
    'history',array(select jsonb_build_object('actor',actor,'at',at,'action',action,'detail',detail) from events where building=b.id and is_admin order by seq desc limit 100)

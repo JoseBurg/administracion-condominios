@@ -99,10 +99,28 @@ begin
        perform book(b,actor,item,null,coalesce((cmd->>'allowDuplicate')::boolean,false));
      end loop;
      detail:=jsonb_build_object('ids',array(select j->>'id' from jsonb_array_elements(cmd->'entries') j));
+   when 'opening' then
+     if b.closed is not null then raise exception 'P_LOCKED';end if;
+     if not exists(select from units where building=bid and id=u and starts=b.starts) then raise exception 'P_UNIT';end if;
+     insert into opening_credits values(bid,gen_random_uuid(),u,val,null) returning id into target;
+     detail:=detail||jsonb_build_object('credit',target);
+   when 'removeOpening' then
+     if b.closed is not null then raise exception 'P_LOCKED';end if;
+     delete from opening_credits where building=bid and id=target returning to_jsonb(opening_credits.*) into item;
+     if not found then raise exception 'P_STALE';end if;
+     detail:=detail||jsonb_build_object('previous',item);
    when 'correct' then
      select * into old_entry from entries where building=bid and id=target and voided_at is null;
      if not found then raise exception 'P_STALE';end if;
      if old_entry.day < b.closed+interval '1 month' then raise exception 'P_LOCKED';end if;
+     if (cmd->>'inOpening')::boolean then
+       if b.closed is not null then raise exception 'P_LOCKED';end if;
+       if old_entry.day>=b.starts+interval '1 month' or old_entry.period is distinct from b.starts or
+         not (old_entry.category='Cuota' or (old_entry.category='Cuota y mora' and old_entry.fine is not null))
+         then raise exception 'P_PERIOD';end if;
+       insert into opening_credits values(bid,target,old_entry.unit,old_entry.amount,old_entry.fine);
+       op:='moveOpening';
+     end if;
      update entries set voided_at=now(),voided_by=actor,reason=cmd->>'reason' where building=bid and id=target;
      if jsonb_typeof(cmd->'entry')='object' then perform book(b,actor,cmd->'entry',target,false);end if;
      detail:=detail||jsonb_build_object('previous',to_jsonb(old_entry));

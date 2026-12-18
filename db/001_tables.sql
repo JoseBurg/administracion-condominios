@@ -42,6 +42,11 @@ create table entries (
 );
 create index ledger_by_date on entries(building,day,seq) where voided_at is null;
 create index ledger_by_period on entries(building,period,unit) where voided_at is null;
+create table opening_credits (
+ building uuid not null, id uuid not null, unit uuid not null,
+ amount bigint not null check(amount>0), fine bigint check(fine>0 and fine<amount),
+ primary key(building,id), foreign key(building,unit) references units
+);
 create table events (
  seq bigint generated always as identity primary key, building uuid not null references buildings,
  actor text not null, action text not null, detail jsonb not null, at timestamptz not null default clock_timestamp()

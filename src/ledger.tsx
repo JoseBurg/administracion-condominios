@@ -36,6 +36,8 @@ import {
   type Category,
   type Building,
   type Due,
+  type OpeningCredit,
+  total,
 } from './model.ts'
 import { CardTitle, Empty, Fold, Form, Pager, download, type Save } from './ui.tsx'
 import { ApiError } from './api.ts'
@@ -72,6 +74,8 @@ export function Entries({ v, go, edit }: { v: View; go?: () => void; edit: (e: E
           'Unidad',
           'Período',
           'Movimiento RD$',
+          'Cuota RD$',
+          'Mora RD$',
           ...(mine ? [] : ['Saldo RD$']),
         ],
         ...rows.map((e) => [
@@ -81,6 +85,8 @@ export function Entries({ v, go, edit }: { v: View; go?: () => void; edit: (e: E
           unit(e.unit),
           e.period || '',
           e.amount / 100,
+          e.category === 'Cuota' || e.fine ? (e.amount - (e.fine ?? 0)) / 100 : '',
+          e.category === 'Mora' ? e.amount / 100 : e.fine ? e.fine / 100 : '',
           ...(mine ? [] : [e.balance / 100]),
         ]),
       ],
@@ -205,7 +211,28 @@ export function Entries({ v, go, edit }: { v: View; go?: () => void; edit: (e: E
   )
 }
 
-export function Dues({ v, register }: { v: View; register: (d: Due) => void }) {
+export function Dues({
+  v,
+  b,
+  save,
+  edit,
+  register,
+}: {
+  v: View
+  b: Building
+  save: Save
+  edit: (entry: Entry) => void
+  register: (d: Due) => void
+}) {
+  const [selected, select] = useState<Due>()
+  const [removing, remove] = useState<OpeningCredit>()
+  const receipts = (d: Due) => v.entries.filter((e) => e.unit === d.unit && e.period === d.month)
+  const opening = (d: Due) => total(d.openingCredits ?? [], (c) => c.amount - (c.fine ?? 0))
+  const first = (d: Due) => d.month === b.starts && !b.closed
+  function close() {
+    select(undefined)
+    remove(undefined)
+  }
   const [unit, setUnit] = useState(''),
     [pending, change] = useState(false),
     [page, move] = useState(0)
@@ -220,7 +247,17 @@ export function Dues({ v, register }: { v: View; register: (d: Due) => void }) {
   const exportCSV = () =>
     download(
       [
-        ['Apartamento', 'Mes', 'Cuota', 'Aplicado', 'Mora', 'Pago sin desglose', 'Pendiente', 'Estado'],
+        [
+          'Apartamento',
+          'Mes',
+          'Cuota',
+          'Aplicado',
+          'Mora',
+          'Pago sin desglose',
+          'Pendiente',
+          'Estado',
+          'Cuota incluida en saldo inicial',
+        ],
         ...list.map((d) => [
           label(d.unit),
           d.month,
@@ -230,6 +267,7 @@ export function Dues({ v, register }: { v: View; register: (d: Due) => void }) {
           d.pending / 100,
           d.pending ? '' : Math.max(0, d.expected - d.paid) / 100,
           status(d),
+          opening(d) / 100,
         ]),
       ],
       'cuotas-' + v.from,
@@ -306,7 +344,10 @@ export function Dues({ v, register }: { v: View; register: (d: Due) => void }) {
                     >
                       {status(d)}
                     </span>
-                    {!!(d.early || d.late) && <small>{d.early ? 'Anticipo' : 'Cobro posterior'}</small>}
+                    {!!opening(d) && <small>Saldo inicial · {num(opening(d))}</small>}
+                    {!!(d.early > opening(d) || d.late) && (
+                      <small>{d.early > opening(d) ? 'Anticipo' : 'Cobro posterior'}</small>
+                    )}
                   </td>
                   <td className="number">{num(d.expected)}</td>
                   <td className="number">{num(d.paid)}</td>
@@ -315,14 +356,25 @@ export function Dues({ v, register }: { v: View; register: (d: Due) => void }) {
                     {d.pending ? 'Revisar' : num(Math.max(0, d.expected - d.paid))}
                   </td>
                   {v.role === 'admin' && (
-                    <td>
-                      {d.paid < d.expected && !d.pending ? (
+                    <td className="due-options">
+                      {d.paid < d.expected && !d.pending && (
                         <button className="link" onClick={() => register(d)}>
                           <Plus /> Cobrar
                         </button>
-                      ) : (
-                        '—'
                       )}
+                      {(first(d) || receipts(d).length > 0) && (
+                        <button
+                          className="link"
+                          onClick={() => {
+                            const hits = receipts(d)
+                            if (hits.length === 1 && !opening(d)) edit(hits[0])
+                            else select(d)
+                          }}
+                        >
+                          {receipts(d).length || opening(d) ? 'Ver cobro' : 'Ya pagada'}
+                        </button>
+                      )}
+                      {!first(d) && !receipts(d).length && (d.paid >= d.expected || !!d.pending) && '—'}
                     </td>
                   )}
                 </tr>
@@ -332,6 +384,107 @@ export function Dues({ v, register }: { v: View; register: (d: Due) => void }) {
         </div>
       )}
       <Pager count={list.length} page={page} setPage={move} />
+      {selected && v.role === 'admin' && (
+        <Fold
+          title={'Cuota ' + label(selected.unit) + ' · ' + periodName(selected.month)}
+          onClose={close}
+        >
+          {removing ? (
+            <Form
+              danger
+              label="Eliminar aplicación"
+              onSave={async (f) => {
+                await save(
+                  {
+                    op: 'removeOpening',
+                    building: b.id,
+                    target: removing.id,
+                    reason: String(f.get('reason')),
+                  },
+                  'Aplicación eliminada. El saldo inicial se mantiene.',
+                )
+                close()
+              }}
+            >
+              <p>
+                Se retirará el pago de {money(removing.amount)} de esta unidad. El saldo inicial y los
+                ingresos no cambiarán.
+              </p>
+              <label>
+                Motivo
+                <input name="reason" required minLength={4} maxLength={180} />
+              </label>
+            </Form>
+          ) : (
+            <div className="stack">
+              {receipts(selected).map((e) => (
+                <button
+                  className="secondary"
+                  key={e.id}
+                  onClick={() => {
+                    close()
+                    edit(e)
+                  }}
+                >
+                  {shortDate(e.date)} · {e.category} · {money(e.amount)} <ChevronRight />
+                </button>
+              ))}
+              {selected.openingCredits?.map((c) => (
+                <div key={c.id} className="line">
+                  <div>
+                    Saldo inicial · <b>{money(c.amount)}</b>
+                    {!!c.fine && <small>Mora incluida · {money(c.fine)}</small>}
+                  </div>
+                  {first(selected) && (
+                    <button className="link red" onClick={() => remove(c)}>
+                      Eliminar aplicación
+                    </button>
+                  )}
+                </div>
+              ))}
+              {first(selected) && selected.paid < selected.expected && !selected.pending && (
+                <Form
+                  label="Aplicar sin registrar ingreso"
+                  onSave={async (f) => {
+                    const amount = cents(String(f.get('paid')))
+                    if (
+                      !Number.isSafeInteger(amount) ||
+                      amount <= 0 ||
+                      amount > selected.expected - selected.paid
+                    )
+                      throw new ApiError('Indica un importe positivo que no supere el pendiente.')
+                    await save(
+                      { op: 'opening', building: b.id, unit: selected.unit, amount },
+                      'Cuota aplicada sin modificar la caja.',
+                    )
+                    close()
+                  }}
+                >
+                  <h3>Pago anterior a la apertura</h3>
+                  <p>
+                    Usa esta opción si recibiste la cuota antes de abrir el libro y ya está incluida en
+                    el saldo inicial. Si la registraste en Movimientos, abre ese cobro para retirarlo de
+                    caja.
+                  </p>
+                  <label>
+                    Cuota incluida en el saldo inicial (RD$)
+                    <input
+                      name="paid"
+                      inputMode="decimal"
+                      required
+                      defaultValue={inputMoney(selected.expected - selected.paid)}
+                    />
+                  </label>
+                  <label className="check">
+                    <input type="checkbox" required /> Confirmo que este importe ya forma parte del saldo
+                    inicial.
+                  </label>
+                </Form>
+              )}
+            </div>
+          )}
+        </Fold>
+      )}
     </section>
   )
 }
@@ -353,7 +506,7 @@ export function Movement({
   entry?: Entry
   due?: Due
 }) {
-  const [mode, setMode] = useState<'detail' | 'edit' | 'void'>(entry ? 'detail' : 'edit')
+  const [mode, setMode] = useState<'detail' | 'edit' | 'void' | 'opening'>(entry ? 'detail' : 'edit')
   const [cat, change] = useState<Category>(entry?.category ?? 'Cuota')
   const [unit, pick] = useState(entry?.unit ?? due?.unit ?? '')
   const m =
@@ -382,16 +535,29 @@ export function Movement({
     setDup(false)
     allow(false)
   }
+  const eligible =
+    canChange &&
+    !b.closed &&
+    entry?.date.slice(0, 7) === b.starts &&
+    entry.period === b.starts &&
+    (entry.category === 'Cuota' || (entry.category === 'Cuota y mora' && !!entry.fine))
   const label =
-    mode === 'detail'
-      ? 'Detalle del movimiento'
-      : mode === 'void'
-        ? 'Anular movimiento'
-        : entry
-          ? 'Corregir movimiento'
-          : 'Nuevo movimiento'
+    mode === 'opening'
+      ? 'Retirar ingreso de caja'
+      : mode === 'detail'
+        ? 'Detalle del movimiento'
+        : mode === 'void'
+          ? 'Anular movimiento'
+          : entry
+            ? 'Corregir movimiento'
+            : 'Nuevo movimiento'
   async function submit(f: FormData) {
     const reason = String(f.get('reason') || '')
+    if (mode === 'opening' && entry && eligible)
+      return save(
+        { op: 'correct', building: b.id, target: entry.id, entry: null, reason, inOpening: true },
+        'Ingreso retirado. El pago sigue aplicado al apartamento.',
+      )
     if (mode === 'void' && entry)
       return save(
         { op: 'correct', building: b.id, target: entry.id, entry: null, reason },
@@ -452,9 +618,21 @@ export function Movement({
             </>
           )}
           {cat === 'Cuota y mora' && (
-            <div className="line">
-              Mora<b>{entry.fine ? money(entry.fine) : 'Sin desglose'}</b>
-            </div>
+            <>
+              {!!entry.fine && (
+                <div className="line">
+                  Cuota<b>{money(entry.amount - entry.fine)}</b>
+                </div>
+              )}
+              <div className="line">
+                Mora<b>{entry.fine ? money(entry.fine) : 'Sin desglose'}</b>
+              </div>
+            </>
+          )}
+          {eligible && (
+            <button className="secondary" onClick={() => setMode('opening')}>
+              <Landmark /> Ya incluido en el saldo inicial
+            </button>
           )}
           {canChange ? (
             <div className="actions">
@@ -469,6 +647,44 @@ export function Movement({
             <div className="insight">Período cerrado.</div>
           ) : null}
         </div>
+      ) : mode === 'opening' && entry && eligible ? (
+        <Form label="Retirar de caja y conservar pago" onSave={submit}>
+          <h3>
+            {u?.label} · {periodName(applied)}
+          </h3>
+          <p>
+            Usa esta opción si recibiste este pago antes de abrir el libro. La cuota seguirá aplicada al
+            apartamento.
+          </p>
+          <div className="line">
+            Se retirará de ingresos<b className="red">{money(entry.amount)}</b>
+          </div>
+          <div className="line">
+            Saldo inicial sin cambios<b>{money(b.opening)}</b>
+          </div>
+          <div className="line">
+            Cuota aplicada<b>{money(entry.amount - (entry.fine ?? 0))}</b>
+          </div>
+          {!!entry.fine && (
+            <div className="line">
+              Mora incluida<b>{money(entry.fine)}</b>
+            </div>
+          )}
+          <p className="caption">El movimiento original y esta corrección quedarán en el historial.</p>
+          <label>
+            Motivo
+            <input
+              name="reason"
+              required
+              minLength={4}
+              maxLength={180}
+              defaultValue="Cobro anterior a la apertura, incluido en el saldo inicial"
+            />
+          </label>
+          <label className="check">
+            <input type="checkbox" required /> Confirmo que el saldo inicial ya incluye el pago completo.
+          </label>
+        </Form>
       ) : (
         <Form
           onSave={submit}
@@ -477,6 +693,12 @@ export function Movement({
           }
           danger={mode === 'void'}
         >
+          {mode === 'void' && entry && (
+            <p>
+              Se retirará de caja el movimiento «{entry.description}» de {money(Math.abs(entry.amount))}.
+              {isFee ? ' También se quitará su aplicación al apartamento.' : ''}
+            </p>
+          )}
           {mode !== 'void' && (
             <>
               <div className="segmented">
@@ -583,7 +805,7 @@ export function Movement({
               )}
               <div className="pair">
                 <label>
-                  Monto (RD$)
+                  {cat === 'Cuota y mora' ? 'Monto total con mora (RD$)' : 'Monto (RD$)'}
                   <input
                     required
                     inputMode="decimal"
