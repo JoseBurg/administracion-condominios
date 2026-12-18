@@ -288,6 +288,88 @@ test('saldo inicial, desglose de moras, límites por unidad y cierre', async () 
     code: 'P_LOCKED',
   })
 })
+test('mora por unidad, estado histórico, privacidad, cobro y ajuste de un mes', async () => {
+  const a = access('manager'),
+    p = access('ownfine')
+  const { id: building } = await a.call<{ id: string }>(setup)
+  await a.view(building)
+  const terms = { since: start, day: 10, bps: 500 }
+  await a.call({ op: 'unit', building, label: 'X', starts: start, amount: null, terms })
+  await a.view(building)
+  await a.call({ op: 'unit', building, label: 'Y', starts: start, amount: null })
+  const [u, v] = (await a.view(building)).units
+  await a.call({
+    op: 'grant',
+    building,
+    email: 'ownfine@example.test',
+    units: [u.id],
+    role: 'owner',
+    since: prior,
+  })
+  await p.session()
+  const stmt = { op: 'statement', building, unit: u.id } as const
+  const due = async () =>
+    (await p.call<import('../../src/model.ts').Due[]>(stmt)).find((d) => d.month === prior)!
+  assert.equal((await due()).assessed, 10000)
+  assert.equal((await p.call<unknown[]>(stmt)).length, 2)
+  await assert.rejects(p.call({ ...stmt, unit: v.id }), denied)
+  await a.view(building)
+  await a.call({
+    op: 'changeUnit',
+    building,
+    unit: u.id,
+    label: u.label,
+    ends: null,
+    terms: { since: month, day: 25, bps: 200 },
+  })
+  assert.equal((await due()).assessed, 10000)
+  assert.equal((await a.view(building)).dues[0].deadline, month + '-25')
+  const first = { ...fee(u.id, 190000), period: prior, date: prior + '-10' }
+  const rest = { ...fee(u.id, 10000), period: prior, date: prior + '-11' }
+  const mora = { ...fee(u.id, 2500), category: 'Mora', period: prior } as const
+  await a.call({ op: 'post', building, entries: [first, rest, mora], allowDuplicate: false })
+  const d = await due()
+  assert.deepEqual([d.paid, d.assessed, d.fine], [200000, 10000, 2500])
+  const edit = {
+    op: 'setFine',
+    building,
+    unit: u.id,
+    month: prior,
+    amount: 4200,
+    reason: 'Ajuste documentado',
+  } as const
+  await assert.rejects(p.call(edit), denied)
+  const before = await a.view(building, prior)
+  await a.call(edit)
+  assert.equal((await due()).assessed, 4200)
+  assert.equal((await p.view(building, prior)).dues[0].assessed, 4200)
+  assert.deepEqual((await a.view(building, prior)).groups, before.groups)
+  await a.call({ ...edit, unit: v.id })
+  await a.view(building)
+  await a.call({ ...edit, month: start })
+  const path = 'buildings/' + building + '/fineCharges/'
+  await assertFails(getDoc(doc(p.db, path + v.id + '_' + prior)))
+  await assertFails(getDoc(doc(p.db, path + u.id + '_' + start)))
+  await assertFails(updateDoc(doc(p.db, path + u.id + '_' + prior), { amount: 0 }))
+  await a.view(building)
+  await a.call({ ...edit, amount: null })
+  assert.equal((await due()).assessed, 10000)
+  await a.view(building)
+  await a.call({ op: 'close', building, through: prior })
+  await a.view(building)
+  await assert.rejects(a.call(edit), { code: 'P_LOCKED' })
+  await assert.rejects(
+    a.call({
+      op: 'changeUnit',
+      building,
+      unit: u.id,
+      label: u.label,
+      ends: null,
+      terms: { ...terms, since: prior },
+    }),
+    { code: 'P_PERIOD' },
+  )
+})
 test('lote de 81 movimientos en una transacción', async () => {
   const a = access('manager')
   const { id: building } = await a.call<{ id: string }>(setup)

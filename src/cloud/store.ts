@@ -21,12 +21,14 @@ import {
   today,
   total,
   type Entry,
+  type FineCharge,
   type OpeningCredit,
   type Session,
   type Log,
 } from '../model.ts'
 import {
   assemble,
+  statement,
   range,
   summarizeMonth,
   projected,
@@ -39,7 +41,7 @@ import {
 import { asApiError } from './errors.ts'
 
 type Identity = { uid: string; email: string }
-type Write = Exclude<Command, { op: 'view' | 'session' }>
+type Write = Exclude<Command, { op: 'view' | 'session' | 'statement' }>
 const check = (ok: unknown, code: string) => {
   if (!ok) throw Error(code)
 }
@@ -119,6 +121,38 @@ export function createStore(db: Firestore, identity: Identity) {
       buildings: buildings.filter((b) => b !== null).sort((a, b) => a.name.localeCompare(b.name, 'es')),
     }
   }
+  async function account(id: string, unit: string) {
+    const ref = root(id)
+    const [b, m] = await Promise.all([fetchOne<Property>(ref), fetchOne<Permission>(member(id))])
+    check(m.uid === subject && (m.role === 'admin' || m.units.includes(unit)), 'P_ACCESS')
+    const byUnit = (key: string) => query(collection(ref, key), where('unit', '==', unit))
+    const admin = m.role === 'admin'
+    const [home, payments, credits, charges] = await Promise.all([
+      fetchOne<Home>(doc(ref, 'units', unit)),
+      list<Payment>(
+        admin
+          ? byUnit('payments')
+          : query(
+              collection(ref, 'payments'),
+              where('unit', '==', unit),
+              where('visibleFrom', '>=', m.since),
+            ),
+      ),
+      m.since === b.starts ? list<OpeningCredit>(byUnit('openingCredits')) : [],
+      list<FineCharge>(
+        admin
+          ? byUnit('fineCharges')
+          : query(
+              collection(ref, 'fineCharges'),
+              where('unit', '==', unit),
+              where('month', '>=', m.since),
+            ),
+      ),
+    ])
+    const latest = await fetchOne<Property>(ref)
+    check(latest.version === b.version, 'P_STALE')
+    return statement(b, m, home, payments, credits, charges)
+  }
   async function getView(id: string, period: string) {
     const ref = root(id)
     const [b, m] = await Promise.all([fetchOne<Property>(ref), fetchOne<Permission>(member(id))])
@@ -128,41 +162,69 @@ export function createStore(db: Firestore, identity: Identity) {
     const between = (name: string, field: string) =>
       query(collection(ref, name), where(field, '>=', first), where(field, '<=', last))
     const credits = collection(ref, 'openingCredits')
-    const [homes, books, payments, reports, grants, history, openingCredits] = await Promise.all([
-      admin
-        ? list<Home>(collection(ref, 'units'))
-        : Promise.all(m.units.map((u) => fetchOne<Home>(doc(ref, 'units', u)))),
-      admin ? list<{ rows: Entry[] }>(between('books', 'month')) : [],
-      admin
-        ? list<Payment>(between('payments', 'period'))
-        : Promise.all(
-            m.units.map((u) =>
-              list<Payment>(
-                query(
-                  collection(ref, 'payments'),
-                  where('unit', '==', u),
-                  where('visibleFrom', '>=', m.since),
+    const [homes, books, payments, reports, grants, history, openingCredits, charges] =
+      await Promise.all([
+        admin
+          ? list<Home>(collection(ref, 'units'))
+          : Promise.all(m.units.map((u) => fetchOne<Home>(doc(ref, 'units', u)))),
+        admin ? list<{ rows: Entry[] }>(between('books', 'month')) : [],
+        admin
+          ? list<Payment>(between('payments', 'period'))
+          : Promise.all(
+              m.units.map((u) =>
+                list<Payment>(
+                  query(
+                    collection(ref, 'payments'),
+                    where('unit', '==', u),
+                    where('visibleFrom', '>=', m.since),
+                  ),
                 ),
               ),
-            ),
-          ).then((x) => x.flat()),
-      list<Summary>(between('reports', 'month')),
-      admin ? list<Permission>(collection(ref, 'porticoMembers')) : [],
-      admin ? list<Log>(query(collection(ref, 'history'), orderBy('version', 'desc'), limit(100))) : [],
-      first !== b.starts
-        ? []
-        : admin
-          ? list<OpeningCredit>(credits)
-          : Promise.all(
-              m.units.map((u) => list<OpeningCredit>(query(credits, where('unit', '==', u)))),
             ).then((x) => x.flat()),
-    ])
+        list<Summary>(between('reports', 'month')),
+        admin ? list<Permission>(collection(ref, 'porticoMembers')) : [],
+        admin
+          ? list<Log>(query(collection(ref, 'history'), orderBy('version', 'desc'), limit(100)))
+          : [],
+        first !== b.starts
+          ? []
+          : admin
+            ? list<OpeningCredit>(credits)
+            : Promise.all(
+                m.units.map((u) => list<OpeningCredit>(query(credits, where('unit', '==', u)))),
+              ).then((x) => x.flat()),
+        admin
+          ? list<FineCharge>(between('fineCharges', 'month'))
+          : Promise.all(
+              m.units.map((u) =>
+                list<FineCharge>(
+                  query(
+                    collection(ref, 'fineCharges'),
+                    where('unit', '==', u),
+                    where('month', '>=', m.since),
+                  ),
+                ),
+              ),
+            ).then((a) => a.flat()),
+      ])
     const rows = books.flatMap((x) => x.rows)
     const latest = await fetchOne<Property>(ref)
     check(b.version === latest.version, 'P_STALE')
     versions.set(id, b.version)
     previous.set(id, rows)
-    return assemble(b, m, period, homes, rows, payments, reports, grants, history, openingCredits)
+    return assemble(
+      b,
+      m,
+      period,
+      homes,
+      rows,
+      payments,
+      reports,
+      grants,
+      history,
+      openingCredits,
+      charges,
+    )
   }
   async function write(c: Write) {
     const creating = c.op === 'create'
@@ -172,7 +234,8 @@ export function createStore(db: Firestore, identity: Identity) {
     const newUnit = uid()
     // Las consultas de prevalidación se protegen con la revisión que leyó la interfaz.
     const units =
-      creating || !['unit', 'changeUnit', 'rate', 'grant', 'correct', 'post', 'opening'].includes(c.op)
+      creating ||
+      !['unit', 'changeUnit', 'rate', 'grant', 'correct', 'post', 'opening', 'setFine'].includes(c.op)
         ? []
         : await list<Home>(collection(ref, 'units'))
     const matching = (key: string | null) => units.find((u) => u.id === key)
@@ -247,6 +310,20 @@ export function createStore(db: Firestore, identity: Identity) {
           case 'unit':
           case 'changeUnit': {
             const label = c.label.toUpperCase()
+            const home = c.op === 'changeUnit' ? matching(c.unit) : undefined
+            const terms = { ...home?.terms }
+            if (c.terms) {
+              const { since, ...rule } = c.terms
+              const start = c.op === 'unit' ? c.starts : home?.starts
+              check(
+                start &&
+                  since >= start &&
+                  (!b.closed || since > b.closed) &&
+                  (c.op === 'unit' || !c.ends || since <= c.ends),
+                'P_PERIOD',
+              )
+              terms[since] = rule
+            }
             check(
               !units.some((u) => u.label === label && (c.op === 'unit' || c.unit !== u.id)),
               'P_LABEL',
@@ -259,10 +336,10 @@ export function createStore(db: Firestore, identity: Identity) {
                 starts: c.starts,
                 ends: null,
                 rates: c.amount ? { [c.starts]: c.amount } : {},
+                ...(c.terms ? { terms } : {}),
               })
               detail.unit = newUnit
             } else {
-              const home = matching(c.unit)
               if (!home) throw Error('P_UNIT')
               check(
                 (!c.ends || c.ends >= home.starts) &&
@@ -270,7 +347,11 @@ export function createStore(db: Firestore, identity: Identity) {
                     ((!c.ends || c.ends >= b.closed) && (!home.ends || home.ends >= b.closed))),
                 'P_LOCKED',
               )
-              tx.update(doc(ref, 'units', home.id), { label, ends: c.ends })
+              tx.update(doc(ref, 'units', home.id), {
+                label,
+                ends: c.ends,
+                ...(c.terms ? { terms } : {}),
+              })
             }
             break
           }
@@ -295,6 +376,22 @@ export function createStore(db: Firestore, identity: Identity) {
                 since: c.role === 'admin' || c.since < b.starts ? b.starts : c.since,
               })
             }
+            break
+          }
+          case 'setFine': {
+            const u = matching(c.unit)
+            check(
+              u && u.starts <= c.month && (!u.ends || u.ends >= c.month) && c.month <= nowMonth(),
+              'P_PERIOD',
+            )
+            check(!b.closed || c.month > b.closed, 'P_LOCKED')
+            const charge = doc(ref, 'fineCharges', c.unit + '_' + c.month)
+            const previous = (await tx.get(charge)).data()
+            detail.previous = previous?.amount ?? null
+            if (c.amount === null) {
+              check(previous, 'P_STALE')
+              tx.delete(charge)
+            } else tx.set(charge, { unit: c.unit, month: c.month, amount: c.amount })
             break
           }
           case 'opening': {
@@ -421,7 +518,9 @@ export function createStore(db: Firestore, identity: Identity) {
           ? await getSession()
           : c.op === 'view'
             ? await getView(c.building, c.period)
-            : await write(c)
+            : c.op === 'statement'
+              ? await account(c.building, c.unit)
+              : await write(c)
       return result as T
     } catch (e) {
       throw asApiError(e)

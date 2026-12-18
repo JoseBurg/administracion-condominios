@@ -102,15 +102,41 @@ service cloud.firestore {
 
       match /units/{u} {
         function validUnit(p) {
-          return p.keys().hasOnly(['id','label','starts','ends','rates']) && p.id == u
+          return p.keys().hasOnly(['id','label','starts','ends','rates','terms']) && p.id == u
+            && p.get('terms',{}) is map
             && p.label is string && p.label.size() > 0 && p.label.size() <= 24
             && validMonth(p.starts) && (p.ends == null || (validMonth(p.ends) && p.ends >= p.starts))
             && p.rates is map;
         }
         allow get: if admin(b) || (belongs(b) && u in membership(b).units);
         allow list: if admin(b);
-        allow create: if editing(b) && validUnit(request.resource.data) && openMonth(b,request.resource.data.starts);
-        allow update: if editing(b) && validUnit(request.resource.data) && request.resource.data.starts == resource.data.starts;
+        function validTerms(p, old) {
+          let policy=p.get('terms',{});
+          let action=getAfter(/databases/$(database)/documents/buildings/$(b)/history/$(next(b).changeId)).data;
+          let change=action.detail.get('terms',{});
+          let since=change.get('since','');
+          return policy==old || (action.action in ['unit','changeUnit'] && action.detail.unit==u &&
+            openMonth(b,since) && since>=p.starts && (p.ends==null || since<=p.ends)
+            && policy.diff(old).affectedKeys().hasOnly([since])
+            && policy[since].keys().hasOnly(['day','bps'])
+            && policy[since].day is int && policy[since].day>=1 && policy[since].day<=31
+            && policy[since].bps is int && policy[since].bps>=0 && policy[since].bps<=10000);
+        }
+        allow create: if editing(b) && validUnit(request.resource.data) && openMonth(b,request.resource.data.starts) && validTerms(request.resource.data,{});
+        allow update: if editing(b) && validUnit(request.resource.data) && request.resource.data.starts == resource.data.starts
+          && validTerms(request.resource.data,resource.data.get('terms',{}));
+      }
+      match /fineCharges/{key} {
+        function validCharge(p) {
+          let u=get(/databases/$(database)/documents/buildings/$(b)/units/$(p.unit)).data;
+          return p.keys().hasOnly(['unit','month','amount']) && key==p.unit+'_'+p.month
+            && openMonth(b,p.month) && p.month>=u.starts && (u.ends==null||p.month<=u.ends)
+            && p.amount is int && p.amount>=0 && p.amount<=99999999999;
+        }
+        allow read: if admin(b) || (belongs(b) && resource.data.unit in membership(b).units
+          && resource.data.month>=membership(b).since);
+        allow create,update: if editing(b) && validCharge(request.resource.data);
+        allow delete: if editing(b) && openMonth(b,resource.data.month);
       }
       // Anticipos ya incluidos en la apertura. No son movimientos del libro.
       match /openingCredits/{credit} {

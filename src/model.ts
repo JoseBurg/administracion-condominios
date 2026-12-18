@@ -28,7 +28,15 @@ export type Building = {
   closed: string | null
 }
 export type Session = { email: string; root: boolean; buildings: Building[] }
-export type Unit = { id: string; label: string; starts: string; ends: string | null }
+export type Terms = { day: number; bps: number }
+export type Unit = {
+  id: string
+  label: string
+  starts: string
+  ends: string | null
+  terms?: Record<string, Terms>
+}
+export type FineCharge = { unit: string; month: string; amount: number }
 export type Rate = { unit: string | null; since: string; amount: number | null }
 export type Member = { email: string; role: Role; units: string[]; since: string; bound: boolean }
 export type Entry = {
@@ -57,7 +65,13 @@ export type Due = {
   early: number
   late: number
   openingCredits?: OpeningCredit[]
+  deadline?: string
+  assessed?: number
+  override?: number
 }
+export const feeLeft = (d: Due) => Math.max(0, d.expected - d.paid)
+export const fineLeft = (d: Due) => Math.max(0, (d.assessed ?? 0) - d.fine)
+export const remaining = (d: Due) => feeLeft(d) + fineLeft(d)
 export type Log = { at: string; actor: string; action: string; detail: Record<string, unknown> }
 export type Bucket = { key: string; income: number; expense: number }
 export type View = {
@@ -122,13 +136,17 @@ export function rateAt(rates: Rate[], unit: string | null, month: string) {
 export const status = (d: Due) =>
   d.pending
     ? 'Sin desglose'
-    : d.paid > d.expected
-      ? 'Excedente'
-      : d.paid === d.expected
-        ? 'Pagada'
-        : d.paid
-          ? 'Parcial'
-          : 'Sin pago'
+    : fineLeft(d) > 0 && !feeLeft(d)
+      ? 'Mora pendiente'
+      : feeLeft(d) > 0 && d.deadline && d.deadline < today()
+        ? 'Vencida'
+        : d.paid > d.expected
+          ? 'Excedente'
+          : d.paid === d.expected
+            ? 'Pagada'
+            : d.paid
+              ? 'Parcial'
+              : 'Sin pago'
 export function suggest(text: string) {
   const tx = text
     .toLowerCase()

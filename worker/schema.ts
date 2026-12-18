@@ -8,6 +8,11 @@ const name = z.string().trim().min(2).max(90)
 const address = z.string().trim().max(180)
 const email = z.email().max(254).toLowerCase()
 const reason = z.string().trim().min(4).max(180)
+const terms = z.strictObject({
+  day: z.int().min(1).max(31),
+  bps: z.int().min(0).max(10000),
+  since: month,
+})
 const entry = z
   .strictObject({
     id: uuid,
@@ -28,6 +33,15 @@ const entry = z
   )
 export const command = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('session') }),
+  z.strictObject({ op: z.literal('statement'), building: uuid, unit: uuid }),
+  z.strictObject({
+    op: z.literal('setFine'),
+    building: uuid,
+    unit: uuid,
+    month,
+    amount: z.int().min(0).max(99999999999).nullable(),
+    reason,
+  }),
   z.strictObject({
     op: z.literal('create'),
     name,
@@ -44,6 +58,7 @@ export const command = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('rename'), building: uuid, name, address }),
   z.strictObject({
     op: z.literal('unit'),
+    terms: terms.optional(),
     building: uuid,
     label,
     starts: month,
@@ -51,6 +66,7 @@ export const command = z.discriminatedUnion('op', [
   }),
   z.strictObject({
     op: z.literal('changeUnit'),
+    terms: terms.optional(),
     building: uuid,
     unit: uuid,
     label,

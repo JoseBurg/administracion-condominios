@@ -25,6 +25,8 @@ import {
   nowMonth,
   money,
   total,
+  remaining,
+  fineLeft,
   shortDate,
   today,
 } from './model.ts'
@@ -377,7 +379,7 @@ function App() {
   )
 }
 function OwnerSummary({ v, go }: { v: View; go: () => void }) {
-  const due = total(v.dues, (d) => Math.max(d.expected - d.paid, 0)),
+  const due = total(v.dues, remaining),
     unknown = v.dues.some((d) => d.pending > 0)
   return (
     <section className="owner-summary panel">
@@ -386,7 +388,7 @@ function OwnerSummary({ v, go }: { v: View; go: () => void }) {
           <House /> {v.units.map((u) => u.label).join(', ')}
         </span>
         <h2>{unknown ? 'Pagos por desglosar' : money(due)}</h2>
-        <p>Cuotas pendientes del período · sin recargos</p>
+        <p>Cuotas y moras pendientes del período</p>
       </div>
       <div>
         <p>Cuotas aplicadas</p>
@@ -395,6 +397,10 @@ function OwnerSummary({ v, go }: { v: View; go: () => void }) {
       <div>
         <p>Moras pagadas</p>
         <b>{money(total(v.dues, (d) => d.fine))}</b>
+      </div>
+      <div>
+        <p>Moras pendientes</p>
+        <b>{unknown ? 'Revisar' : money(total(v.dues, fineLeft))}</b>
       </div>
       <button className="secondary" onClick={go}>
         Ver mis cuotas <ArrowRight />

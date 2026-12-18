@@ -45,6 +45,14 @@ El saldo inicial es el efectivo que había antes de comenzar el libro. Para una 
 - Si la cuota sigue pendiente y nunca registraste el cobro, selecciona **Cuotas → Ya pagada**. Puedes indicar el importe anterior a la apertura, incluso si fue parcial.
 - Si aplicaste un anticipo por error, selecciona **Cuotas → Ver cobro → Eliminar aplicación**. Se elimina el crédito de la unidad sin tocar la caja. Para anular un movimiento ordinario y quitar también el pago del apartamento, abre el movimiento y pulsa **Anular**.
 
+## Vencimientos y recordatorios
+
+1. En **Configuración → Unidades**, agrega o edita el apartamento. Activa **Fijar fecha límite y porcentaje**. Indica el día de cada mes y el porcentaje. Las unidades existentes siguen sin mora automática hasta configurarlas. Al editar puedes elegir el primer mes abierto al que se aplicará la regla. Un cambio posterior conserva las reglas de los meses anteriores.
+2. El día límite se incluye hasta el final del día en Santo Domingo. Si el mes termina antes del día elegido, se toma el último día. Una cuota de RD$ 6,900.00 con mora de 5% genera RD$ 345.00 al día siguiente si queda cualquier saldo de cuota. Un abono no reduce la base. El recargo se genera una sola vez por cuota. No se capitaliza ni se registra como ingreso hasta el cobro.
+3. En **Cuotas**, revisa las columnas de mora pagada y pendiente. El lápiz permite fijar la mora total de un mes abierto, exonerarla con cero o volver al cálculo automático. Los abonos de mora ya registrados se descuentan del importe exigido. Cada ajuste requiere un motivo y queda en el historial.
+4. Usa **Cobrar** para proponer la deuda de un mes. Puedes cambiar la categoría a **Cuota** si solo recibiste el principal. Si quedó únicamente la mora, verás **Cobrar mora**. Confirma siempre el importe y la fecha reales antes de guardar.
+5. En **Cuotas → Estado de cuenta**, selecciona el apartamento. Se consultan los períodos disponibles hasta el mes actual, incluso de años anteriores. Puedes copiar el texto, guardar el PDF o compartir desde dispositivos compatibles. Revisa el destinatario antes de enviar. Si hay pagos sin desglose, primero deben aclararse para preparar un recordatorio completo.
+
 ## Moras y reportes
 
 Para un recibo de RD$ 6,090.75 que contiene RD$ 290.75 de mora, elige **Cuota y mora** e indica el total recibido y la mora incluida. Los reportes mensual y anual muestran RD$ 5,800.00 en Cuota y RD$ 290.75 en Mora. El ingreso total sigue siendo RD$ 6,090.75. Si se desconoce la mora, se muestra el pago completo en **Cuota y mora sin desglose**. Usa **Movimientos → cobro → Corregir** para completar el dato antes de cerrar el mes.
@@ -82,4 +90,4 @@ Lee [la guía de despliegue y operación](OPERACION.md) antes de registrar datos
 - `npm run build:pages` compila la aplicación en `app/` y la demostración en `preview/`. GitHub Pages las publica desde la raíz de `main`.
 - `tests/` y `e2e/` contienen las pruebas.
 
-La aplicación registra importes y moras cobradas. No procesa pagos bancarios, no aplica recargos automáticos y no incluye envío de reportes ni archivos adjuntos. Los importes pendientes dependen de la carga de datos inicial.
+La aplicación calcula la deuda al consultar los datos. Actualiza la vista si ha cambiado el día. No procesa pagos bancarios ni envía mensajes automáticos. Los importes pendientes dependen de la carga de datos inicial.

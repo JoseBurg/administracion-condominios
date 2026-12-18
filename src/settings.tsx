@@ -15,11 +15,100 @@ import {
 } from './model.ts'
 import { Empty, Fold, Form, CardTitle, type Save } from './ui.tsx'
 import { ApiError } from './api.ts'
+import { termsAt } from './arrears.ts'
 const field = (f: FormData, k: string) => String(f.get(k) || '').trim()
 const positive = (s: string) => {
   const n = cents(s)
   if (!Number.isFinite(n) || n <= 0) throw new ApiError('La cuota debe ser mayor que cero.')
   return n
+}
+function readTerms(f: FormData) {
+  if (!f.has('configureTerms')) return {}
+  const day = Number(field(f, 'day')),
+    bps = cents(field(f, 'percentage').replace(',', '.'))
+  if (!Number.isInteger(day) || day < 1 || day > 31 || !Number.isInteger(bps) || bps < 0 || bps > 10000)
+    throw new ApiError('Usa un día entre 1 y 31 y un porcentaje entre 0 y 100 con hasta dos decimales.')
+  return { terms: { day, bps, since: field(f, 'effective') || field(f, 'starts') } }
+}
+function BillingRule({ unit, b }: { unit?: Unit; b: Building }) {
+  const [active, toggle] = useState(false)
+  const month = nowMonth()
+  const min = [unit?.starts ?? b.starts, b.closed ? shift(b.closed, 1) : b.starts].sort().at(-1)!
+  const existing = unit ? termsAt(unit, month) : undefined
+  const versions = Object.entries(unit?.terms ?? {}).sort(([a], [b]) => b.localeCompare(a))
+  const defaults = existing ?? versions[0]?.[1]
+  if (unit?.ends && unit.ends < min) return null
+  return (
+    <section className="terms">
+      <h3>Vencimiento y mora</h3>
+      {versions.map(([k, r]) => (
+        <small key={k}>
+          Desde {periodName(k)} · día {r.day} · {r.bps / 100}% sobre la cuota completa
+        </small>
+      ))}
+      <label className="check">
+        <input
+          type="checkbox"
+          name="configureTerms"
+          checked={active}
+          onChange={(e) => toggle(e.target.checked)}
+        />
+        {versions.length ? 'Cambiar la regla' : 'Fijar fecha límite y porcentaje'}
+      </label>
+      {active ? (
+        <>
+          <div className="pair">
+            <label>
+              Día límite de pago
+              <input
+                type="number"
+                required
+                name="day"
+                min="1"
+                max="31"
+                placeholder="Ej. 15"
+                defaultValue={defaults?.day}
+              />
+            </label>
+            <label>
+              Mora (%)
+              <input
+                required
+                inputMode="decimal"
+                name="percentage"
+                placeholder="Ej. 5"
+                defaultValue={defaults ? String(defaults.bps / 100) : ''}
+              />
+            </label>
+          </div>
+          {unit && (
+            <label>
+              Aplicar desde
+              <input
+                name="effective"
+                type="month"
+                required
+                min={min}
+                max={unit.ends ?? undefined}
+                defaultValue={unit.ends && unit.ends < month ? unit.ends : month < min ? min : month}
+              />
+            </label>
+          )}
+          <p>
+            Si queda saldo al terminar el día límite, se cobra una sola mora sobre la cuota completa,
+            aunque haya abonos. En meses más cortos se usa el último día. Usa 0% para desactivar la mora.
+          </p>
+          <p>
+            {unit
+              ? 'La regla sustituye la del mismo mes y recalcula desde la fecha elegida.'
+              : 'La regla se aplica desde la primera cuota, incluso si el mes ya pasó.'}
+          </p>
+        </>
+      ) : (
+        !versions.length && <small>Sin una regla, la mora solo se registra manualmente.</small>
+      )}
+    </section>
+  )
 }
 export function NewBuilding({ save, close }: { save: Save; close: () => void }) {
   return (
@@ -78,6 +167,7 @@ const actions: Record<string, string> = {
   unit: 'Alta de unidad',
   changeUnit: 'Edición de unidad',
   rate: 'Actualización de tarifa',
+  setFine: 'Ajuste de mora del mes',
   grant: 'Asignación de permisos',
   revoke: 'Retiro de permisos',
   post: 'Registro de movimientos',
@@ -141,6 +231,7 @@ export function Settings({ v, b, save, email }: { v: View; b: Building; save: Sa
                     <th>Unidad</th>
                     <th>Vigencia</th>
                     <th className="number">Cuota vigente</th>
+                    <th>Vencimiento y mora</th>
                     <th />
                   </tr>
                 </thead>
@@ -158,6 +249,17 @@ export function Settings({ v, b, save, email }: { v: View; b: Building; save: Sa
                         {u.starts > initial || (u.ends && u.ends < initial)
                           ? '—'
                           : money(rateAt(v.rates, u.id, initial))}
+                      </td>
+                      <td>
+                        {termsAt(u, initial)
+                          ? 'Día ' +
+                            termsAt(u, initial)!.day +
+                            ' · ' +
+                            termsAt(u, initial)!.bps / 100 +
+                            '%'
+                          : Object.keys(u.terms ?? {}).length
+                            ? 'Programado'
+                            : 'Sin regla'}
                       </td>
                       <td>
                         <div className="actions">
@@ -324,6 +426,7 @@ export function Settings({ v, b, save, email }: { v: View; b: Building; save: Sa
               commit(
                 {
                   op: 'unit',
+                  ...readTerms(f),
                   building,
                   label: field(f, 'label'),
                   starts: field(f, 'starts'),
@@ -351,6 +454,7 @@ export function Settings({ v, b, save, email }: { v: View; b: Building; save: Sa
               Cuota específica (RD$) · opcional
               <input name="amount" inputMode="decimal" placeholder="Usar tarifa general" />
             </label>
+            <BillingRule b={b} />
           </Form>
         </Fold>
       )}
@@ -361,6 +465,7 @@ export function Settings({ v, b, save, email }: { v: View; b: Building; save: Sa
               commit(
                 {
                   op: 'changeUnit',
+                  ...readTerms(f),
                   building,
                   unit: unit.id,
                   label: field(f, 'label'),
@@ -379,6 +484,7 @@ export function Settings({ v, b, save, email }: { v: View; b: Building; save: Sa
               <input type="month" name="ends" min={unit.starts} defaultValue={unit.ends ?? ''} />
             </label>
             <p className="caption">Deja el mes final vacío para mantener esta unidad activa.</p>
+            <BillingRule b={b} unit={unit} />
           </Form>
         </Fold>
       )}

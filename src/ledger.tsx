@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Search,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   Landmark,
   FileUp,
   Plus,
+  FileText,
 } from 'lucide-react'
 import {
   income,
@@ -27,6 +28,9 @@ import {
   shortDate,
   periodName,
   status,
+  remaining,
+  fineLeft,
+  feeLeft,
   nowMonth,
   today,
   monthName,
@@ -40,7 +44,8 @@ import {
   total,
 } from './model.ts'
 import { CardTitle, Empty, Fold, Form, Pager, download, type Save } from './ui.tsx'
-import { ApiError } from './api.ts'
+import { ApiError, api } from './api.ts'
+import { Account, AdjustFine } from './statement.tsx'
 
 export function Entries({ v, go, edit }: { v: View; go?: () => void; edit: (e: Entry) => void }) {
   const [term, search] = useState(''),
@@ -225,6 +230,8 @@ export function Dues({
   register: (d: Due) => void
 }) {
   const [selected, select] = useState<Due>()
+  const [statement, showStatement] = useState(false)
+  const [adjust, adjustFine] = useState<Due>()
   const [removing, remove] = useState<OpeningCredit>()
   const receipts = (d: Due) => v.entries.filter((e) => e.unit === d.unit && e.period === d.month)
   const opening = (d: Due) => total(d.openingCredits ?? [], (c) => c.amount - (c.fine ?? 0))
@@ -238,7 +245,7 @@ export function Dues({
     [page, move] = useState(0)
   const label = (id: string) => v.units.find((x) => x.id === id)?.label ?? ''
   const list = v.dues
-    .filter((d) => (!unit || d.unit === unit) && (!pending || d.paid < d.expected || d.pending))
+    .filter((d) => (!unit || d.unit === unit) && (!pending || remaining(d) > 0 || d.pending))
     .sort(
       (a, b) =>
         b.month.localeCompare(a.month) ||
@@ -252,9 +259,13 @@ export function Dues({
           'Mes',
           'Cuota',
           'Aplicado',
-          'Mora',
+          'Mora cobrada',
+          'Vencimiento',
+          'Mora generada',
+          'Mora pendiente',
+          'Cuota pendiente',
           'Pago sin desglose',
-          'Pendiente',
+          'Total pendiente',
           'Estado',
           'Cuota incluida en saldo inicial',
         ],
@@ -264,8 +275,12 @@ export function Dues({
           d.expected / 100,
           d.paid / 100,
           d.fine / 100,
+          d.deadline ?? '',
+          d.pending ? '' : (d.assessed ?? 0) / 100,
+          d.pending ? '' : fineLeft(d) / 100,
+          d.pending ? '' : feeLeft(d) / 100,
           d.pending / 100,
-          d.pending ? '' : Math.max(0, d.expected - d.paid) / 100,
+          d.pending ? '' : remaining(d) / 100,
           status(d),
           opening(d) / 100,
         ]),
@@ -311,9 +326,35 @@ export function Dues({
           Solo pendientes o por revisar
         </label>
       </div>
+      <div className="account-access">
+        <div>
+          <b>Cuenta por apartamento</b>
+          <small>Consulta todos los meses pendientes y prepara un recordatorio.</small>
+        </div>
+        <button className="secondary" disabled={!v.units.length} onClick={() => showStatement(true)}>
+          <FileText /> Estado de cuenta
+        </button>
+      </div>
+      {statement && (
+        <Account
+          b={b}
+          units={v.units}
+          initial={unit}
+          register={register}
+          close={() => showStatement(false)}
+        />
+      )}
+      {adjust && v.role === 'admin' && (
+        <AdjustFine
+          b={b}
+          d={adjust}
+          label={label(adjust.unit)}
+          save={save}
+          close={() => adjustFine(undefined)}
+        />
+      )}
       <p className="caption">
-        Pagos aplicados al período, incluidos anticipos y cobros posteriores. El importe pendiente no
-        incluye recargos.
+        El pendiente incluye cuota y mora. La mora solo entra en caja al cobrarla.
       </p>
       {!list.length ? (
         <Empty>No hay cuotas en esta selección.</Empty>
@@ -326,8 +367,9 @@ export function Dues({
                 <th>Estado</th>
                 <th className="number">Cuota</th>
                 <th className="number">Aplicado</th>
-                <th className="number">Mora</th>
-                <th className="number">Pendiente</th>
+                <th className="number">Mora pagada</th>
+                <th className="number">Mora pendiente</th>
+                <th className="number">Total pendiente</th>
                 {v.role === 'admin' && <th />}
               </tr>
             </thead>
@@ -337,11 +379,10 @@ export function Dues({
                   <td>
                     <b>{label(d.unit)}</b>
                     <small>{periodName(d.month)}</small>
+                    {d.deadline && <small>Límite · {shortDate(d.deadline)}</small>}
                   </td>
                   <td>
-                    <span
-                      className={'tag ' + (d.pending ? 'lilac' : d.paid >= d.expected ? 'mint' : 'sand')}
-                    >
+                    <span className={'tag ' + (d.pending ? 'lilac' : remaining(d) ? 'sand' : 'mint')}>
                       {status(d)}
                     </span>
                     {!!opening(d) && <small>Saldo inicial · {num(opening(d))}</small>}
@@ -352,14 +393,31 @@ export function Dues({
                   <td className="number">{num(d.expected)}</td>
                   <td className="number">{num(d.paid)}</td>
                   <td className="number">{num(d.fine)}</td>
-                  <td className="number bold">
-                    {d.pending ? 'Revisar' : num(Math.max(0, d.expected - d.paid))}
+                  <td className="number">
+                    {d.pending ? (
+                      'Revisar'
+                    ) : v.role === 'admin' &&
+                      d.month <= nowMonth() &&
+                      (!b.closed || d.month > b.closed) ? (
+                      <button
+                        className="link adjust-fine"
+                        aria-label={'Ajustar mora de ' + label(d.unit) + ' · ' + periodName(d.month)}
+                        onClick={() => adjustFine(d)}
+                      >
+                        {num(fineLeft(d))}
+                        <Pencil size={14} />
+                      </button>
+                    ) : (
+                      num(fineLeft(d))
+                    )}
+                    {d.override !== undefined && <small>Ajustada</small>}
                   </td>
+                  <td className="number bold">{d.pending ? 'Revisar' : num(remaining(d))}</td>
                   {v.role === 'admin' && (
                     <td className="due-options">
-                      {d.paid < d.expected && !d.pending && (
+                      {remaining(d) > 0 && !d.pending && (
                         <button className="link" onClick={() => register(d)}>
-                          <Plus /> Cobrar
+                          <Plus /> {feeLeft(d) ? 'Cobrar' : 'Cobrar mora'}
                         </button>
                       )}
                       {(first(d) || receipts(d).length > 0) && (
@@ -374,7 +432,7 @@ export function Dues({
                           {receipts(d).length || opening(d) ? 'Ver cobro' : 'Ya pagada'}
                         </button>
                       )}
-                      {!first(d) && !receipts(d).length && (d.paid >= d.expected || !!d.pending) && '—'}
+                      {!first(d) && !receipts(d).length && (!remaining(d) || !!d.pending) && '—'}
                     </td>
                   )}
                 </tr>
@@ -507,7 +565,8 @@ export function Movement({
   due?: Due
 }) {
   const [mode, setMode] = useState<'detail' | 'edit' | 'void' | 'opening'>(entry ? 'detail' : 'edit')
-  const [cat, change] = useState<Category>(entry?.category ?? 'Cuota')
+  const [kind, change] = useState<Category>(entry?.category ?? 'Cuota')
+  const [manualCategory, chooseCategory] = useState(!!entry)
   const [unit, pick] = useState(entry?.unit ?? due?.unit ?? '')
   const m =
     due?.month ??
@@ -515,10 +574,8 @@ export function Movement({
     (period.length === 7 ? period : today().startsWith(period) ? nowMonth() : v.from.slice(0, 7))
   const [applied, apply] = useState(m)
   const [text, describe] = useState(entry?.description ?? '')
-  const [amount, setAmount] = useState(
-    entry ? inputMoney(Math.abs(entry.amount)) : due ? inputMoney(due.expected - due.paid) : '',
-  )
-  const [custom, customize] = useState(Boolean(entry || due))
+  const [amount, setAmount] = useState(entry ? inputMoney(Math.abs(entry.amount)) : '')
+  const [custom, customize] = useState(Boolean(entry))
   const [auto, setAuto] = useState(!entry && !due)
   const [dup, setDup] = useState(false),
     [allowed, allow] = useState(false)
@@ -526,10 +583,60 @@ export function Movement({
     entry?.date ?? (due || today().startsWith(period) || m > nowMonth() ? today() : m + '-01'),
   )
   const u = v.units.find((o) => o.id === unit)
+  const [extra, setExtra] = useState<Due[]>()
+  const [unavailable, setUnavailable] = useState(false)
+  const localDue =
+    due?.month === applied && due.unit === unit
+      ? due
+      : v.dues.find((d) => d.unit === unit && d.month === applied)
+  const fetchAccount = Boolean(
+    !entry &&
+    linked(kind) &&
+    unit &&
+    !localDue &&
+    applied &&
+    applied <= nowMonth() &&
+    u &&
+    u.starts <= applied &&
+    (!u.ends || u.ends >= applied),
+  )
+  useEffect(() => {
+    let active = true
+    setExtra(undefined)
+    setUnavailable(false)
+    if (fetchAccount)
+      api<Due[]>({ op: 'statement', unit, building: b.id })
+        .then((data) => {
+          if (active) setExtra(data)
+        })
+        .catch(() => {
+          if (active) setUnavailable(true)
+        })
+    return () => {
+      active = false
+    }
+  }, [fetchAccount, unit, b.id])
+  const current = localDue ?? extra?.find((d) => d.unit === unit && d.month === applied)
+  const charge = unit && applied ? rateAt(v.rates, unit, applied) : 0
+  const dueFine =
+    current &&
+    !current.pending &&
+    (current.override !== undefined || !current.deadline || day > current.deadline)
+      ? fineLeft(current)
+      : 0
+  const principal = current ? feeLeft(current) : charge
+  const cat =
+    !manualCategory && kind === 'Cuota' && dueFine ? (principal ? 'Cuota y mora' : 'Mora') : kind
   const isFee = linked(cat),
     canChange = v.role === 'admin' && (!b.closed || day.slice(0, 7) > b.closed)
-  const charge = unit && applied ? rateAt(v.rates, unit, applied) : 0
-  const prefill = cat === 'Cuota' && charge && !custom ? inputMoney(charge) : amount
+  const proposed = cat === 'Mora' ? dueFine : cat === 'Cuota y mora' ? principal + dueFine : principal
+  const reading = fetchAccount && !extra && !unavailable
+  const prefill =
+    !custom && isFee
+      ? proposed && !current?.pending && !reading && !unavailable
+        ? inputMoney(proposed)
+        : ''
+      : amount
   const generated = isFee ? cat + ' ' + (applied ? monthName(applied) : '') + ' ' + (u?.label || '') : ''
   const reset = () => {
     setDup(false)
@@ -553,6 +660,7 @@ export function Movement({
             : 'Nuevo movimiento'
   async function submit(f: FormData) {
     const reason = String(f.get('reason') || '')
+    if (reading) throw new ApiError('Espera mientras se consulta la cuenta.')
     if (mode === 'opening' && entry && eligible)
       return save(
         { op: 'correct', building: b.id, target: entry.id, entry: null, reason, inOpening: true },
@@ -709,6 +817,7 @@ export function Movement({
                     aria-pressed={credit(cat) === !i}
                     onClick={() => {
                       setAuto(false)
+                      chooseCategory(false)
                       change(i ? 'Otros gastos' : 'Cuota')
                       if (!entry) {
                         customize(false)
@@ -735,6 +844,7 @@ export function Movement({
                     const k = suggest(t)
                     if (auto && k) {
                       change(k)
+                      chooseCategory(k !== 'Cuota')
                       if (linked(k)) {
                         const match = v.units.find(
                           (x) => x.label === t.trim().split(/\s+/).at(-1)?.toUpperCase(),
@@ -760,6 +870,8 @@ export function Movement({
                   value={cat}
                   onChange={(e) => {
                     setAuto(false)
+                    chooseCategory(true)
+                    if (!entry) customize(false)
                     change(e.target.value as Category)
                     reset()
                   }}
@@ -778,6 +890,7 @@ export function Movement({
                       required
                       onChange={(e) => {
                         pick(e.target.value)
+                        if (!entry) customize(false)
                         reset()
                       }}
                     >
@@ -797,6 +910,7 @@ export function Movement({
                       value={applied}
                       onChange={(e) => {
                         apply(e.target.value)
+                        if (!entry) customize(false)
                         reset()
                       }}
                     />
@@ -838,13 +952,35 @@ export function Movement({
                   Mora incluida (RD$)
                   <input
                     name="fine"
+                    key={unit + applied + dueFine}
                     placeholder="Vacío si el desglose se desconoce"
                     inputMode="decimal"
-                    defaultValue={entry?.fine ? inputMoney(entry.fine) : ''}
+                    defaultValue={
+                      entry?.fine ? inputMoney(entry.fine) : !entry && dueFine ? inputMoney(dueFine) : ''
+                    }
                   />
                 </label>
               )}
-              {isFee && !!charge && (
+              {reading && <p role="status">Consultando la cuenta…</p>}
+              {fetchAccount && unavailable && (
+                <div className="warn">
+                  No se pudo consultar la deuda. Revisa los montos antes de cobrar.
+                </div>
+              )}
+              {isFee && !entry && current && (
+                <div className="insight">
+                  {current.pending
+                    ? 'Hay un pago sin desglose. Revísalo antes de cobrar.'
+                    : 'Pendiente de ' +
+                      periodName(applied) +
+                      ' · Cuota ' +
+                      money(principal) +
+                      ' · Mora ' +
+                      money(dueFine) +
+                      (current.deadline ? ' · Vencimiento ' + shortDate(current.deadline) : '')}
+                </div>
+              )}
+              {isFee && !!charge && (!current || entry) && (
                 <div className="insight">
                   Tarifa de {periodName(applied)} · {money(charge)}. Un abono parcial conserva la tarifa.
                 </div>

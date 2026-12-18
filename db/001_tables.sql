@@ -11,7 +11,7 @@ create table buildings (
 );
 create table units (
  building uuid references buildings not null, id uuid default gen_random_uuid(),
- label text not null, starts date not null, ends date,
+ label text not null, starts date not null, ends date, terms jsonb not null default '{}',
  primary key(building,id), unique(building,label), check (ends is null or ends>=starts)
 );
 create table rates (
@@ -46,6 +46,11 @@ create table opening_credits (
  building uuid not null, id uuid not null, unit uuid not null,
  amount bigint not null check(amount>0), fine bigint check(fine>0 and fine<amount),
  primary key(building,id), foreign key(building,unit) references units
+);
+create table fine_charges(
+ building uuid not null, unit uuid not null, period date not null,
+ amount bigint not null check(amount>=0),primary key(building,unit,period),
+ foreign key(building,unit) references units
 );
 create table events (
  seq bigint generated always as identity primary key, building uuid not null references buildings,

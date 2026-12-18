@@ -36,6 +36,8 @@ declare
  u uuid := (cmd->>'unit')::uuid;
  val bigint := (cmd->>'amount')::bigint;
  target uuid := (cmd->>'target')::uuid;
+ terms_month date := ((cmd->'terms'->>'since')||'-01')::date;
+ fine_month date := ((cmd->>'month')||'-01')::date;
  allowed uuid[];
  item jsonb;
  detail jsonb:=cmd-'op'-'building';
@@ -78,6 +80,17 @@ begin
        then raise exception 'P_PERIOD';end if;
      update units set label=upper(cmd->>'label'),ends=last_month where building=bid and id=u and (ends is null or ends>=b.closed or b.closed is null);
      if not found then raise exception 'P_UNIT'; end if;
+   when 'setFine' then
+     if fine_month<=b.closed then raise exception 'P_LOCKED';end if;
+     if fine_month>this_month or not exists(select from units where building=bid and id=u and starts<=fine_month and (ends is null or ends>=fine_month)) then raise exception 'P_PERIOD';end if;
+     detail:=detail||jsonb_build_object('previous',(select amount from fine_charges where building=bid and unit=u and period=fine_month));
+     if val is null then
+       delete from fine_charges where building=bid and unit=u and period=fine_month;
+       if not found then raise exception 'P_STALE';end if;
+     else
+       insert into fine_charges values(bid,u,fine_month,val)
+       on conflict(building,unit,period) do update set amount=excluded.amount;
+     end if;
    when 'rate' then
      if s<greatest(b.starts,this_month) or s<=b.closed then raise exception 'P_RATE';end if;
      if u is not null and not exists(select from units where building=bid and id=u and starts<=s and (ends is null or ends>=s)) then raise exception 'P_UNIT';end if;
@@ -130,6 +143,12 @@ begin
      update buildings set closed=s where id=bid;
    else raise exception 'P_ACCESS';
    end case;
+   if op in ('unit','changeUnit') and terms_month is not null then
+     update units set terms=terms||jsonb_build_object(cmd->'terms'->>'since',(cmd->'terms')-'since')
+       where building=bid and id=u and terms_month>=starts and (ends is null or ends>=terms_month)
+         and (b.closed is null or terms_month>b.closed);
+     if not found then raise exception 'P_PERIOD';end if;
+   end if;
  end if;
  insert into events(building,actor,action,detail) values(bid,actor,op,detail);
  return jsonb_build_object('id',bid);

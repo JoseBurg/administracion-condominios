@@ -898,6 +898,112 @@ fieldset {
   display: flex;
   margin-left: auto;
 }
+.terms,
+.account-access,
+.account-total {
+  background: #eff7f4;
+  border: 1px solid #dcebe5;
+  border-radius: 14px;
+  padding: 16px;
+}
+.terms {
+  display: grid;
+  gap: 12px;
+}
+.terms h3,
+.account-access b {
+  color: #154c3f;
+}
+.terms p,
+.terms small {
+  font-size: 12px;
+}
+.account-heading,
+.account-access,
+.account-total,
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.account-access {
+  margin: 0 20px 15px;
+}
+.account-heading label {
+  min-width: 175px;
+}
+.account-total {
+  background: #104d43;
+  color: white;
+  padding: 18px 20px;
+}
+.account-total small {
+  color: #daf2ea;
+}
+.account-total strong {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.account-total b {
+  font-size: 16px;
+}
+.account-row {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.account-row > div:first-child {
+  min-width: 152px;
+}
+.account-row > b {
+  color: #145948;
+}
+.statement textarea {
+  font: inherit;
+  padding: 14px;
+  line-height: 1.45;
+  min-height: 155px;
+  max-height: 38vh;
+  resize: vertical;
+}
+.adjust-fine {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.adjust-fine svg {
+  width: 13px;
+}
+@media screen and (max-width: 650px) {
+  .account-access {
+    margin-inline: 12px;
+  }
+  .account-heading label,
+  .account-total > div:first-child {
+    width: 100%;
+  }
+  .account-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .account-row > div:first-child {
+    grid-column: 1/-1;
+  }
+  .account-row > div:nth-child(3),
+  .account-row > button {
+    text-align: right;
+    justify-self: end;
+  }
+  .account-total {
+    gap: 10px;
+  }
+  .account-total strong {
+    font-size: 21px;
+  }
+}
 .due-options .link + .link {
   margin-top: 7px;
 }
@@ -1378,7 +1484,41 @@ fieldset {
     flex-wrap: wrap;
   }
 }
+.account-print {
+  display: none;
+}
 @media print {
+  body:has(.account-print) #root {
+    display: none !important;
+  }
+  .account-print {
+    display: block;
+  }
+  .account-print h1 {
+    color: var(--pine);
+    font-size: 20pt;
+    margin-bottom: 10px;
+  }
+  .account-print p {
+    margin: 16px 0;
+  }
+  .account-print .account-total {
+    color: #15382f;
+    background: #eff7f4;
+  }
+  .account-print .account-total small {
+    color: var(--muted);
+  }
+  dialog:has(.statement)::backdrop {
+    background: none;
+    backdrop-filter: none;
+  }
+  body:has(dialog[open] .statement) {
+    overflow: visible;
+  }
+  .account-row {
+    break-inside: avoid;
+  }
   @page {
     size: A4;
     margin: 15mm;

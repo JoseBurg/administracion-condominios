@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import { ArrowRight, Sparkles } from 'lucide-react'
-import { money, pad, today, monthName, shortDate, total, type View } from './model.ts'
+import {
+  money,
+  pad,
+  today,
+  monthName,
+  shortDate,
+  total,
+  remaining,
+  fineLeft,
+  type View,
+} from './model.ts'
 import { CardTitle, Empty } from './ui.tsx'
 export function Trend({ v }: { v: View }) {
   const [hover, setHover] = useState<number | null>(null)
@@ -110,14 +120,15 @@ export function Trend({ v }: { v: View }) {
 }
 export function Collection({ v, go }: { v: View; go: () => void }) {
   const ds = v.dues,
-    done = ds.filter((d) => d.paid >= d.expected && !d.pending).length,
-    partial = ds.filter((d) => (d.paid > 0 && d.paid < d.expected) || d.pending).length
+    done = ds.filter((d) => !remaining(d) && !d.pending).length,
+    partial = ds.filter((d) => (d.paid > 0 && remaining(d) > 0) || d.pending).length
   const left = ds.length - done - partial,
     paidAhead = total(ds, (d) => d.early),
     unknown = total(ds, (d) => d.pending)
   const labels = ['Cubiertas', 'En revisión', 'Sin pago'],
     counts = [done, partial, left]
-  const pending = total(ds, (d) => Math.max(0, d.expected - d.paid))
+  const pending = total(ds, remaining)
+  const fines = total(ds, fineLeft)
   return (
     <section className="panel collect">
       <CardTitle
@@ -166,11 +177,13 @@ export function Collection({ v, go }: { v: View; go: () => void }) {
             <Sparkles size={17} />
             {unknown
               ? money(unknown) + ' de pagos con mora por desglosar.'
-              : paidAhead
-                ? money(paidAhead) + ' recibidos por adelantado.'
-                : pending
-                  ? money(pending) + ' pendientes de cubrir.'
-                  : 'Todas las cuotas tienen cobertura.'}
+              : fines
+                ? money(pending) + ' pendientes, incluidos ' + money(fines) + ' de mora.'
+                : paidAhead
+                  ? money(paidAhead) + ' recibidos por adelantado.'
+                  : pending
+                    ? money(pending) + ' pendientes de cubrir.'
+                    : 'Todas las cuotas tienen cobertura.'}
           </div>
         </>
       )}

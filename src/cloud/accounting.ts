@@ -1,6 +1,8 @@
+import { assess } from '../arrears.ts'
 import {
   type View,
   type Due,
+  type FineCharge,
   type Log,
   type Rate,
   type Bucket,
@@ -10,6 +12,7 @@ import {
   type OpeningCredit,
   rateAt,
   nowMonth,
+  today,
   shift,
   total,
 } from '../model.ts'
@@ -72,33 +75,15 @@ export function range(b: Property, member: Permission, period: string) {
     .slice(0, 10)
   return { annual, first, last, months, from: first + '-01', until }
 }
-export function assemble(
+export function calculateDues(
   b: Property,
-  m: Permission,
-  period: string,
-  units: Home[],
-  rows: Entry[],
-  receipts: Payment[],
-  reports: Summary[],
-  members: Permission[],
-  history: Log[],
-  openingCredits: OpeningCredit[] = [],
-): View {
-  const { annual, months, from, until, first } = range(b, m, period)
-  const admin = m.role === 'admin'
-  const rates: Rate[] = Object.entries(b.general).map(([since, amount]) => ({
-    since,
-    amount,
-    unit: null,
-  }))
-  const homes = units
-    .filter((u) => admin || m.units.includes(u.id))
-    .sort((a, b) => a.label.localeCompare(b.label, 'es', { numeric: true }))
-  for (const u of homes)
-    for (const [since, amount] of Object.entries(u.rates)) rates.push({ since, amount, unit: u.id })
-  const allowed = receipts.filter(
-    (e) => admin || (m.units.includes(e.unit!) && e.visibleFrom >= m.since),
-  )
+  homes: Home[],
+  rates: Rate[],
+  months: string[],
+  allowed: Payment[],
+  openingCredits: OpeningCredit[],
+  charges: FineCharge[],
+) {
   const paid = new Map<string, Payment[]>()
   for (const e of allowed) {
     const key = e.unit + ':' + e.period
@@ -107,8 +92,8 @@ export function assemble(
     paid.set(key, items)
   }
   const dues: Due[] = []
+  const asOf = today()
   for (const month of months) {
-    if (annual && month > nowMonth()) continue
     for (const u of homes) {
       if (month < u.starts || (u.ends && month > u.ends)) continue
       const d: Due = {
@@ -130,6 +115,7 @@ export function assemble(
           d.fine += credit.fine ?? 0
         }
       }
+      const installments: { date: string; value: number }[] = []
       for (const r of paid.get(u.id + ':' + month) ?? []) {
         if (r.category === 'Mora') {
           d.fine += r.amount
@@ -141,13 +127,71 @@ export function assemble(
         }
         const net = r.amount - (r.fine ?? 0)
         d.fine += r.fine ?? 0
+        installments.push({ date: r.date, value: net })
         d.paid += net
         if (r.date.slice(0, 7) < month) d.early += net
         if (r.date.slice(0, 7) > month) d.late += net
       }
-      dues.push(d)
+      dues.push(assess(d, u, installments, charges, asOf))
     }
   }
+  return dues
+}
+export function statement(
+  b: Property,
+  m: Permission,
+  unit: Home,
+  receipts: Payment[],
+  credits: OpeningCredit[],
+  charges: FineCharge[],
+): Due[] {
+  const rates: Rate[] = [
+    ...Object.entries(b.general).map(([since, amount]) => ({ unit: null, since, amount })),
+    ...Object.entries(unit.rates).map(([since, amount]) => ({ unit: unit.id, since, amount })),
+  ]
+  const first = [b.starts, m.since, unit.starts].sort().at(-1)!,
+    last = nowMonth()
+  const months: string[] = []
+  for (let k = first; k <= last && (!unit.ends || k <= unit.ends); k = shift(k, 1)) months.push(k)
+  return calculateDues(b, [unit], rates, months, receipts, credits, charges)
+}
+export function assemble(
+  b: Property,
+  m: Permission,
+  period: string,
+  units: Home[],
+  rows: Entry[],
+  receipts: Payment[],
+  reports: Summary[],
+  members: Permission[],
+  history: Log[],
+  openingCredits: OpeningCredit[] = [],
+  charges: FineCharge[] = [],
+): View {
+  const { annual, months, from, until, first } = range(b, m, period)
+  const admin = m.role === 'admin'
+  const rates: Rate[] = Object.entries(b.general).map(([since, amount]) => ({
+    since,
+    amount,
+    unit: null,
+  }))
+  const homes = units
+    .filter((u) => admin || m.units.includes(u.id))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es', { numeric: true }))
+  for (const u of homes)
+    for (const [since, amount] of Object.entries(u.rates)) rates.push({ since, amount, unit: u.id })
+  const allowed = receipts.filter(
+    (e) => admin || (m.units.includes(e.unit!) && e.visibleFrom >= m.since),
+  )
+  const dues = calculateDues(
+    b,
+    homes,
+    rates,
+    months.filter((month) => !annual || month <= nowMonth()),
+    allowed,
+    openingCredits,
+    charges,
+  )
   const entries: Entry[] = admin
     ? rows
     : allowed.map(({ visibleFrom, ...e }) => ({ ...e, description: e.category }))

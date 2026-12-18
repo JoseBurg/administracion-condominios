@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "fineCharges",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "unit", "order": "ASCENDING" },
+        { "fieldPath": "month", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "payments",
       "queryScope": "COLLECTION",
       "fields": [
@@ -16,6 +24,7 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "units", "fieldPath": "terms", "indexes": [] },
     {
       "collectionGroup": "porticoMembers",
       "fieldPath": "email",
