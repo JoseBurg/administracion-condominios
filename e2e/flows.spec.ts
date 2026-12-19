@@ -309,3 +309,79 @@ test('alta de condominio y bloque de Excel', async ({ page }) => {
   await page.getByText('Importar 1 movimiento', { exact: false }).click()
   await expect(page.locator('tbody')).toContainText('+250.75')
 })
+test('el PDF conserva los iconos y colores de Movimientos y agrupa ocho gastos en cuatro filas', async ({
+  page,
+}) => {
+  await enter(page, 'administrador')
+  const dlg = page.getByRole('dialog'),
+    nav = page.getByRole('navigation')
+  await page.getByLabel('Nuevo condominio').click()
+  await dlg.getByLabel('Nombre').fill('Torre del Mar')
+  await dlg.getByLabel('Cuota base').fill('5000')
+  await dlg.getByText('Crear condominio').click()
+  await page.getByRole('button', { name: 'Nueva unidad' }).click()
+  await dlg.getByLabel('Identificador').fill('1A')
+  await dlg.getByText('Agregar unidad').click()
+  await expect(page.getByRole('row').filter({ hasText: '1A' })).toBeVisible()
+  await nav.getByText('Movimientos').click()
+  await page.getByText('Importar', { exact: true }).click()
+  const items: [string, number][] = [
+    ['Cuota 1A', 5000],
+    ['Nómina', -800],
+    ['Gasoil', -700],
+    ['Factura de gas', -600],
+    ['Agua', -500],
+    ['Limpieza', -400],
+    ['Electricidad', -300],
+    ['Retiro de basura', -200],
+    ['Impuesto bancario', -100],
+    ['Devolución', 50],
+  ]
+  let balance = 0
+  const date = today()
+  await dlg.locator('textarea').fill(
+    items
+      .map(([concept, amount]) => {
+        balance += amount
+        return [date, concept, amount < 0 ? -amount : '', amount > 0 ? amount : '', balance].join('\t')
+      })
+      .join('\n'),
+  )
+  await dlg.getByText('Comprobar y revisar').click()
+  await dlg.getByRole('checkbox').check()
+  await dlg.getByRole('button', { name: /Importar 10/ }).click()
+  await expect(page.locator('.ledger tbody tr')).toHaveCount(items.length)
+  const appearance = (table: string) =>
+    page.locator(table + ' tbody tr').evaluateAll((rows) =>
+      rows.map((row) => {
+        const icon = row.querySelector('.symbol svg')!
+        const symbol = getComputedStyle(icon.parentElement!)
+        const badge = row.querySelector('.tag')!
+        const amount = row.querySelector('.movement-amount')!
+        return {
+          icon: icon.innerHTML,
+          stroke: getComputedStyle(icon).color,
+          background: symbol.backgroundColor,
+          category: badge.textContent,
+          tag: [getComputedStyle(badge).color, getComputedStyle(badge).backgroundColor],
+          amount: [amount.textContent, getComputedStyle(amount).color],
+        }
+      }),
+    )
+  const ledger = await appearance('.ledger')
+  expect(new Set(ledger.map((row) => row.icon)).size).toBe(3)
+  await nav.getByText('Reportes').click()
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.journal .symbol svg')).toHaveCount(items.length)
+  expect(await appearance('.journal')).toEqual(ledger)
+  const categories = page.locator('.paired-legend .category-line')
+  await expect(categories).toHaveCount(8)
+  const positions = await categories.evaluateAll((lines) =>
+    lines.map((line) => {
+      const { x, y } = line.getBoundingClientRect()
+      return [x, y]
+    }),
+  )
+  expect(new Set(positions.map(([x]) => x)).size).toBe(2)
+  expect(new Set(positions.map(([, y]) => y)).size).toBe(4)
+})

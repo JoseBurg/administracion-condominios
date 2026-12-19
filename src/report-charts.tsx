@@ -100,6 +100,7 @@ function CategoryChart({
   const slices = chartData(groups, kind, total)
   const amount = money(total).replace('RD$ ', 'RD$')
   const singleSmall = slices.filter((s) => s.tiny).length === 1
+  const paired = kind === 'expense' && slices.length > 4
   return (
     <section className="category-chart">
       <h3>{title} por categoría</h3>
@@ -194,7 +195,13 @@ function CategoryChart({
           {amount}
         </text>
       </svg>
-      <ul className="category-legend">
+      <ul
+        className={'category-legend' + (paired ? ' paired-legend' : '')}
+        aria-label={title + ' por categoría'}
+        style={
+          paired ? { gridTemplateRows: 'repeat(' + Math.ceil(slices.length / 2) + ', auto)' } : undefined
+        }
+      >
         {slices.map((s) => (
           <li className="category-line" key={s.name} title={s.name + ' · ' + s.percent + '%'}>
             <i style={{ backgroundColor: s.color }} aria-hidden="true" />

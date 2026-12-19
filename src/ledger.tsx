@@ -3,8 +3,6 @@ import {
   Search,
   ArrowRight,
   ChevronRight,
-  House,
-  Receipt,
   Download,
   Trash2,
   Pencil,
@@ -47,6 +45,7 @@ import { CardTitle, Empty, Fold, Form, Pager, download, type Save } from './ui.t
 import { ApiError, api } from './api.ts'
 import { Account, AdjustFine } from './statement.tsx'
 import { ledgerRows } from './reporting.ts'
+import { MovementIcon, CategoryBadge, AmountCell } from './movement-visuals.tsx'
 
 export function Entries({ v, go, edit }: { v: View; go?: () => void; edit: (e: Entry) => void }) {
   const [term, search] = useState(''),
@@ -154,51 +153,37 @@ export function Entries({ v, go, edit }: { v: View; go?: () => void; edit: (e: E
               </tr>
             </thead>
             <tbody>
-              {visible.map((e) => {
-                const Icon = linked(e.category) ? House : e.amount > 0 ? Landmark : Receipt
-                return (
-                  <tr key={e.id} onClick={() => edit(e)} className="hit">
-                    <td>
-                      <button
-                        className="concept"
-                        onClick={(ev) => {
-                          ev.stopPropagation()
-                          edit(e)
-                        }}
-                      >
-                        <span className={'symbol ' + (e.amount > 0 ? 'mint' : 'sand')}>
-                          <Icon size={17} />
-                        </span>
-                        <span>
-                          {e.description}
-                          {mine ? ' · ' + unit(e.unit) : ''}
-                          <small>
-                            {shortDate(e.date)} · {e.period ? periodName(e.period) : e.category}
-                          </small>
-                        </span>
-                      </button>
-                    </td>
-                    <td className="wide-col">{shortDate(e.date)}</td>
-                    <td className="wide-col">
-                      <span
-                        className={
-                          'tag ' + (e.amount < 0 ? 'sand' : e.category === 'Cuota' ? 'mint' : 'lilac')
-                        }
-                      >
-                        {mine && e.period ? periodName(e.period) : e.category}
+              {visible.map((e) => (
+                <tr key={e.id} onClick={() => edit(e)} className="hit">
+                  <td>
+                    <button
+                      className="concept"
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        edit(e)
+                      }}
+                    >
+                      <MovementIcon entry={e} />
+                      <span>
+                        {e.description}
+                        {mine ? ' · ' + unit(e.unit) : ''}
+                        <small>
+                          {shortDate(e.date)} · {e.period ? periodName(e.period) : e.category}
+                        </small>
                       </span>
-                    </td>
-                    <td className={'number bold ' + (e.amount > 0 ? 'green' : 'red')}>
-                      {e.amount > 0 ? '+' : ''}
-                      {num(e.amount)}
-                    </td>
-                    {!mine && <td className="number wide-col">{num(e.balance)}</td>}
-                    <td>
-                      <ChevronRight size={15} />
-                    </td>
-                  </tr>
-                )
-              })}
+                    </button>
+                  </td>
+                  <td className="wide-col">{shortDate(e.date)}</td>
+                  <td className="wide-col">
+                    <CategoryBadge entry={e} applied={mine} />
+                  </td>
+                  <AmountCell amount={e.amount} />
+                  {!mine && <td className="number wide-col">{num(e.balance)}</td>}
+                  <td>
+                    <ChevronRight size={15} />
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

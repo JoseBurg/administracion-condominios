@@ -14,6 +14,7 @@ import { download, Empty } from './ui.tsx'
 import { Breakdown } from './report-charts.tsx'
 import { groupReport, ledgerRows } from './reporting.ts'
 import { GroupSheet } from './group-report.tsx'
+import { MovementIcon, CategoryBadge, AmountCell } from './movement-visuals.tsx'
 import './reports.css'
 
 type Props = { v: View; b: Building; period: string; group: boolean; setGroup: (value: boolean) => void }
@@ -198,10 +199,9 @@ function Financial({
               <table className="journal">
                 <thead>
                   <tr>
+                    <th>{owner ? 'Concepto' : 'Concepto / comentario'}</th>
                     <th>Fecha</th>
-                    {!owner && <th>Concepto / comentario</th>}
-                    <th>Categoría</th>
-                    <th>Apartamento</th>
+                    <th>{owner ? 'Aplicado a' : 'Categoría'}</th>
                     <th className="number">Monto (RD$)</th>
                     {!owner && <th className="number">Saldo (RD$)</th>}
                   </tr>
@@ -209,28 +209,28 @@ function Financial({
                 <tbody>
                   {rows.map((e) => (
                     <tr key={e.id}>
+                      <td className="journal-memo">
+                        <div className="journal-concept">
+                          <MovementIcon entry={e} />
+                          <div>
+                            {owner ? e.category : e.description}
+                            {e.unit && (
+                              <small>
+                                Apto. {unit(e.unit)}
+                                {!owner && e.period ? ' · ' + periodName(e.period) : ''}
+                              </small>
+                            )}
+                          </div>
+                        </div>
+                      </td>
                       <td className="journal-date">{shortDate(e.date)}</td>
-                      {!owner && <td className="journal-memo">{e.description}</td>}
                       <td className="journal-category">
-                        <span
-                          className={
-                            'tag ' + (e.amount < 0 ? 'sand' : e.category === 'Cuota' ? 'mint' : 'lilac')
-                          }
-                        >
-                          {e.category}
-                        </span>
+                        <CategoryBadge entry={e} applied={owner} />
                         {e.category === 'Cuota y mora' && (
                           <small>{e.fine ? 'Mora ' + money(e.fine) : 'Sin desglose'}</small>
                         )}
                       </td>
-                      <td className={e.unit ? 'journal-unit' : 'journal-unit journal-unlinked'}>
-                        {unit(e.unit) || '—'}
-                        {e.period && <small>{periodName(e.period)}</small>}
-                      </td>
-                      <td className={'number journal-amount ' + (e.amount < 0 ? 'red' : 'green')}>
-                        {e.amount > 0 ? '+' : ''}
-                        {num(e.amount)}
-                      </td>
+                      <AmountCell amount={e.amount} />
                       {!owner && <td className="number journal-balance">{num(e.balance)}</td>}
                     </tr>
                   ))}
