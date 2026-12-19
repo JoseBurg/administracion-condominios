@@ -59,6 +59,7 @@ type Overlay = { name: 'create' | 'import' } | { name: 'movement'; entry?: Entry
 import { Login } from './login.tsx'
 function App() {
   const [connected, setConnected] = useState(false)
+  const [groupReport, setGroupReport] = useState(false)
   const [demo, setDemo] = useState(false),
     [me, identify] = useState<Session>(),
     [loading, busy] = useState(true),
@@ -76,6 +77,7 @@ function App() {
   const pageName = (i: Tab) =>
     i === 1 && !admin ? 'Mis pagos' : i === 2 && !admin ? 'Mis cuotas' : nav[i][0]
   function go(i: Tab) {
+    setGroupReport(false)
     setTab(i)
     close()
     window.scrollTo({ top: 0 })
@@ -346,7 +348,13 @@ function App() {
               ) : tab === 2 ? (
                 <Dues v={data} b={b} save={save} edit={edit} register={(d) => edit(undefined, d)} />
               ) : tab === 3 ? (
-                <Report b={b} v={data} period={period} />
+                <Report
+                  b={b}
+                  v={data}
+                  period={period}
+                  group={groupReport && !!admin}
+                  setGroup={setGroupReport}
+                />
               ) : admin ? (
                 <Settings v={data} b={b} save={save} email={me.email} />
               ) : null}

@@ -46,6 +46,7 @@ import {
 import { CardTitle, Empty, Fold, Form, Pager, download, type Save } from './ui.tsx'
 import { ApiError, api } from './api.ts'
 import { Account, AdjustFine } from './statement.tsx'
+import { ledgerRows } from './reporting.ts'
 
 export function Entries({ v, go, edit }: { v: View; go?: () => void; edit: (e: Entry) => void }) {
   const [term, search] = useState(''),
@@ -53,21 +54,14 @@ export function Entries({ v, go, edit }: { v: View; go?: () => void; edit: (e: E
     [page, move] = useState(0)
   const mine = v.role === 'owner',
     unit = (id: string | null) => v.units.find((u) => u.id === id)?.label ?? ''
-  let balance = v.opening + v.buckets.reduce((a, b) => a + b.income - b.expense, 0)
-  const rows = v.entries
-    .map((e) => {
-      const row = { ...e, balance }
-      balance -= e.amount
-      return row
-    })
-    .filter(
-      (e) =>
-        (!type || (type === 'in' ? e.amount > 0 : e.amount < 0)) &&
-        [e.description, e.category, unit(e.unit), e.date, e.period || '']
-          .join(' ')
-          .toLowerCase()
-          .includes(term.trim().toLowerCase()),
-    )
+  const rows = ledgerRows(v).filter(
+    (e) =>
+      (!type || (type === 'in' ? e.amount > 0 : e.amount < 0)) &&
+      [e.description, e.category, unit(e.unit), e.date, e.period || '']
+        .join(' ')
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()),
+  )
   const visible = go ? rows.slice(0, 5) : rows.slice(page * 10, page * 10 + 10)
   function exportCSV() {
     download(

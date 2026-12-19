@@ -25,6 +25,7 @@ Abre [la demo local](http://127.0.0.1:5173) y elige administrador o propietario.
 | Ver movimientos detallados | Toda la caja | Sus cobros desde la fecha autorizada |
 | Consultar cuotas | Todas las unidades | Sus unidades |
 | Generar reportes mensuales o anuales | Sí | Sí |
+| Preparar la lista de pendientes para grupos | Sí | Sin acceso |
 | Corregir, anular e importar | Sí | Sin acceso |
 | Configurar unidades, cuotas, cierres y accesos | Sí | Sin acceso |
 
@@ -36,6 +37,16 @@ Después de [activar la invitación](OPERACION.md), la cuenta principal crea edi
 4. En **Cuotas**, usa **Cobrar** para proponer la diferencia pendiente. En **Nuevo movimiento**, indicar apartamento y mes propone la tarifa. El importe recibido admite abonos sin modificar la tarifa.
 5. En **Reportes**, elige un mes o **Todo el año**. Puedes guardar un PDF desde la impresión del navegador o descargar un CSV en UTF-8. El libro y las cuotas tienen exportaciones propias.
 6. Revisa los movimientos y el respaldo antes de cerrar caja. El cierre abarca meses completos ya terminados y es irreversible desde la interfaz. Un cobro posterior puede aplicarse a una cuota anterior sin tocar la caja cerrada.
+
+## Reportes financieros y para grupos
+
+En **Reportes**, selecciona el mes o **Todo el año**. El informe financiero muestra los ingresos y gastos en dos gráficos de anillo. Los porcentajes se calculan por separado sobre cada total. El balance del período es la diferencia entre ingresos y gastos. El saldo al corte añade ese balance al saldo inicial.
+
+La administración puede revisar en el historial la fecha, el concepto o comentario registrado, la categoría, la unidad, el mes aplicado, el importe y el saldo después de cada movimiento. Los propietarios reciben el resumen general y solo el detalle de sus pagos autorizados. La versión anual mantiene el desglose por mes.
+
+Para compartir con un grupo, la administración elige **Para grupos**. Se muestra una fila por apartamento con el saldo pendiente de cuota y, cuando corresponda, de mora. El año consolida los meses transcurridos de la selección. Se descuentan los abonos, se incluyen las moras pendientes de cuotas ya pagadas y se omiten las unidades al día. Si hay un pago sin desglosar, la unidad se excluye de la lista y la administración ve un aviso para revisarla.
+
+Puedes copiar el texto, usar el menú de compartir si el dispositivo lo admite o guardar la tabla como imagen, PDF o CSV. Estos formatos omiten nombres, fechas, comentarios, balances de caja y datos del condominio. Para el PDF, desactiva los encabezados y pies del navegador si añade la URL o la fecha. Revisa el período y el destinatario antes de enviar la lista.
 
 ## Cuotas cobradas antes de la apertura
 

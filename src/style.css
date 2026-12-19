@@ -255,7 +255,6 @@ nav,
 .segmented,
 .owner-summary,
 .owner-summary span,
-.bar-row > div,
 .buildings,
 .ring-row,
 .legend > div {
@@ -397,7 +396,6 @@ nav button[aria-current] {
 .line,
 .list-row,
 .dialog-head,
-.bar-row > div,
 .owner-summary {
   justify-content: space-between;
   gap: 12px;
@@ -424,7 +422,6 @@ dialog {
 }
 .kpis,
 .analytics,
-.breakdowns,
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1033,34 +1030,6 @@ fieldset {
   color: var(--muted);
   font-size: 13px;
 }
-.paper .line:nth-child(2) {
-  padding: 24px 0;
-}
-.breakdowns {
-  margin: 24px 0 30px;
-  gap: 8%;
-}
-.breakdowns h2 {
-  font-size: 16px;
-}
-.bar-row {
-  margin: 10px 0;
-  font-size: 13px;
-}
-.track {
-  height: 5px;
-  background: #f0f5f3;
-  border-radius: 6px;
-  margin-top: 6px;
-}
-.track span {
-  height: 100%;
-  background: #168a6b;
-  border-radius: 5px;
-}
-.breakdowns section:last-child .track span {
-  background: #df936f;
-}
 .report-note {
   margin-top: 20px;
 }
@@ -1255,12 +1224,8 @@ fieldset {
     justify-content: start;
   }
   .analytics,
-  .breakdowns,
   .login-card {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .breakdowns {
-    gap: 22px;
   }
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1309,8 +1274,7 @@ fieldset {
   .access h2 {
     font-size: 22px;
   }
-  .line,
-  .bar-row {
+  .line {
     font-size: 13px;
   }
   .owner-summary h2 {
@@ -1558,11 +1522,6 @@ fieldset {
   .paper h2 {
     font-size: 16px;
   }
-  .breakdowns {
-    grid-template-columns: 1fr 1fr;
-    margin: 10px 0 18px;
-  }
-  .bar-row,
   .report-note {
     font-size: 11px;
   }
@@ -1571,7 +1530,6 @@ fieldset {
   }
   .line,
   tr,
-  .bar-row,
   h3 {
     break-inside: avoid;
   }

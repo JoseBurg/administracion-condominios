@@ -1,139 +1,252 @@
-import { useEffect } from 'react'
-import { Download, Printer } from 'lucide-react'
-import { shortDate, periodName, today, num, summarize, type Building, type View } from './model.ts'
-import { CardTitle, download, Empty } from './ui.tsx'
-export function Report({ v, b, period }: { v: View; b: Building; period: string }) {
-  const { incoming, outgoing, net, closing } = summarize(v)
-  const annual = period.length === 4
-  const title = 'Reporte ' + (annual ? 'anual' : 'mensual') + ' · ' + periodName(period)
+import { useEffect, type ReactNode } from 'react'
+import { ChartPie, Download, Printer, Users } from 'lucide-react'
+import {
+  money,
+  shortDate,
+  periodName,
+  today,
+  num,
+  summarize,
+  type Building,
+  type View,
+} from './model.ts'
+import { download, Empty } from './ui.tsx'
+import { Breakdown } from './report-charts.tsx'
+import { groupReport, ledgerRows } from './reporting.ts'
+import { GroupSheet } from './group-report.tsx'
+import './reports.css'
+
+type Props = { v: View; b: Building; period: string; group: boolean; setGroup: (value: boolean) => void }
+export function Report({ v, b, period, group, setGroup }: Props) {
+  const admin = v.role === 'admin'
+  const sharing = admin && group
+  const title = 'Reporte ' + (period.length === 4 ? 'anual' : 'mensual') + ' · ' + periodName(period)
   useEffect(() => {
     const original = document.title
-    document.title = b.name + ' · ' + title
+    document.title = sharing ? 'Cuotas y moras pendientes' : b.name + ' · ' + title
     return () => {
       document.title = original
     }
-  }, [b.name, title])
-  const summary: [string, number][] = [
-    ['Saldo inicial', v.opening],
-    ['Ingresos', incoming],
-    ['Gastos', -outgoing],
-    ['Flujo neto', net],
-    ['Saldo al corte', closing],
-  ]
-  const state =
-    b.closed && b.closed >= v.until.slice(0, 7) ? 'Cerrado' : v.until > today() ? 'Parcial' : 'Abierto'
-  const periodLabel =
-    shortDate(v.from) + ' – ' + shortDate(v.until > today() && today() >= v.from ? today() : v.until)
-  const mix = v.groups.find((g) => g.key === 'Cuota y mora')
-  const category = (key: string) => (key === 'Cuota y mora' ? 'Cuota y mora sin desglose' : key)
+  }, [b.name, title, sharing])
+  const selector = admin && (
+    <div className="tabs reports-switch noprint" role="group" aria-label="Tipo de reporte">
+      <button aria-pressed={!sharing} onClick={() => setGroup(false)}>
+        <ChartPie /> Financiero
+      </button>
+      <button aria-pressed={sharing} onClick={() => setGroup(true)}>
+        <Users /> Para grupos
+      </button>
+    </div>
+  )
+  return sharing ? (
+    <>
+      {selector}
+      <GroupSheet data={groupReport(v)} period={period} />
+    </>
+  ) : (
+    <Financial v={v} b={b} period={period} title={title} selector={selector} />
+  )
+}
+
+function Financial({
+  v,
+  b,
+  period,
+  title,
+  selector,
+}: {
+  v: View
+  b: Building
+  period: string
+  title: string
+  selector: ReactNode
+}) {
+  const { incoming, outgoing, net, closing } = summarize(v)
+  const annual = period.length === 4
   const owner = v.role === 'owner'
+  const asOf = today()
+  const state =
+    b.closed && b.closed >= v.until.slice(0, 7) ? 'Cerrado' : v.until > asOf ? 'Parcial' : 'Abierto'
+  const periodLabel =
+    shortDate(v.from) + ' – ' + shortDate(v.until > asOf && asOf >= v.from ? asOf : v.until)
+  const mix = v.groups.some((g) => g.key === 'Cuota y mora')
+  const labels = new Map(v.units.map((u) => [u.id, u.label]))
+  const unit = (id: string | null) => (id ? (labels.get(id) ?? '') : '')
+  const rows = ledgerRows(v)
   let balance = v.opening
   const trend = v.buckets.map((x) => ({ ...x, balance: (balance += x.income - x.expense) }))
-  const key = (s: string) => (s.length === 7 ? periodName(s) : shortDate(s))
+  const historyTitle = owner ? 'Mis pagos del período' : 'Historial de movimientos'
   function exportData() {
     download(
       [
         [b.name, title, periodLabel, state],
         ['Moneda', 'DOP'],
-        ...summary.map(([s, n]) => [s, n / 100]),
+        ['Saldo inicial', v.opening / 100],
+        ['Ingresos', incoming / 100],
+        ['Gastos', -outgoing / 100],
+        ['Flujo neto', net / 100],
+        ['Saldo al corte', closing / 100],
         [],
         ['Categoría', 'Ingresos', 'Gastos'],
-        ...v.groups.map((g) => [category(g.key), g.income / 100, g.expense / 100]),
+        ...v.groups.map((g) => [
+          g.key === 'Cuota y mora' ? 'Cuota y mora sin desglose' : g.key,
+          g.income / 100,
+          g.expense / 100,
+        ]),
         [],
         ['Período', 'Ingresos', 'Gastos', 'Saldo'],
         ...trend.map((t) => [t.key, t.income / 100, t.expense / 100, t.balance / 100]),
+        [],
+        [historyTitle],
+        [
+          'Fecha',
+          'Categoría',
+          ...(!owner ? ['Comentario'] : []),
+          'Apartamento',
+          'Mes aplicado',
+          'Monto RD$',
+          'Cuota RD$',
+          'Mora RD$',
+          ...(!owner ? ['Saldo RD$'] : []),
+        ],
+        ...rows.map((e) => [
+          e.date,
+          e.category,
+          ...(!owner ? [e.description] : []),
+          unit(e.unit),
+          e.period ?? '',
+          e.amount / 100,
+          e.category === 'Cuota' || e.fine ? (e.amount - (e.fine ?? 0)) / 100 : '',
+          e.category === 'Mora' ? e.amount / 100 : e.fine ? e.fine / 100 : '',
+          ...(!owner ? [e.balance / 100] : []),
+        ]),
       ],
       'reporte-' + period,
     )
   }
   return (
     <>
-      <div className="actions noprint">
-        <button className="secondary" onClick={exportData}>
-          <Download />
-          Descargar CSV
-        </button>
-        <button className="primary" onClick={() => window.print()}>
-          <Printer />
-          Imprimir o guardar PDF
-        </button>
+      <div className="report-tools noprint">
+        {selector}
+        <div className="actions report-exports">
+          <button className="secondary" onClick={exportData}>
+            <Download /> Descargar CSV
+          </button>
+          <button className="primary" onClick={() => window.print()}>
+            <Printer /> Imprimir o guardar PDF
+          </button>
+        </div>
       </div>
       <article className="panel paper">
         <div className="letterhead">
           <div>
-            <h2>{b.name}</h2>
-            <span>{b.address}</span>
+            <h2 className="building-title">{b.name}</h2>
+            {b.address && <span>{b.address}</span>}
+          </div>
+          <div className="report-period">
+            <h2>{title}</h2>
+            <small>{periodLabel} · RD$</small>
           </div>
         </div>
-        <div className="line">
+        <div className="cash-summary">
           <div>
-            <h2>{title}</h2>
-            <small>{periodLabel} · Pesos dominicanos (RD$)</small>
+            <small>Saldo inicial</small>
+            <b>{money(v.opening)}</b>
+          </div>
+          <div className="emphasis">
+            <small>Saldo al corte</small>
+            <b>{money(closing)}</b>
           </div>
           <span className="tag mint">{state}</span>
         </div>
-        {summary.map(([s, n], i) => (
-          <div className={'line ' + (i === 4 ? 'emphasis' : '')} key={s}>
-            {s}
-            <b className={i === 2 ? 'red' : ''}>{num(n)}</b>
-          </div>
-        ))}
-        <div className="breakdowns">
-          {['Ingresos', 'Gastos'].map((label, i) => (
-            <section key={label}>
-              <CardTitle>{label} por categoría</CardTitle>
-              {v.groups
-                .filter((g) => (i ? g.expense : g.income))
-                .map((g) => {
-                  const n = i ? g.expense : g.income
-                  return (
-                    <div className="bar-row" key={g.key}>
-                      <div>
-                        {category(g.key)}
-                        <strong>{num(n)}</strong>
-                      </div>
-                      <div className="track">
-                        <span style={{ width: (100 * n) / (i ? outgoing : incoming) + '%' }} />
-                      </div>
-                    </div>
-                  )
-                })}
-              {!(i ? outgoing : incoming) && <Empty>Sin registros</Empty>}
-            </section>
-          ))}
-        </div>
-        <h3>{annual ? 'Desglose mensual' : 'Días con movimientos'}</h3>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Período</th>
-                <th className="number">Ingresos</th>
-                <th className="number">Gastos</th>
-                <th className="number">Saldo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {trend.map((x) => (
-                <tr key={x.key}>
-                  <td>{key(x.key)}</td>
-                  <td className="number">{num(x.income)}</td>
-                  <td className="number">{num(x.expense)}</td>
-                  <td className="number">{num(x.balance)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="report-note">
-          Caja general por fecha de movimiento.{' '}
-          {mix
-            ? 'Los pagos sin desglose se incluyen una sola vez en ingresos hasta que se indique la mora. '
-            : ''}
-          Los pagos anticipados aparecen en el período en que se recibieron.{' '}
-          {owner ? 'El reporte omite datos individuales.' : ''}
-        </div>
-        <div className="report-note">Generado el {shortDate(today())}</div>
+        <Breakdown v={v} annual={annual} />
+        {annual && (
+          <section className="cash-trend">
+            <h3>Desglose mensual</h3>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mes</th>
+                    <th className="number">Ingresos</th>
+                    <th className="number">Gastos</th>
+                    <th className="number">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {trend.map((x) => (
+                    <tr key={x.key}>
+                      <td>{periodName(x.key)}</td>
+                      <td className="number">{num(x.income)}</td>
+                      <td className="number">{num(x.expense)}</td>
+                      <td className="number">{num(x.balance)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+        <section className="movement-history">
+          <h3>
+            {historyTitle} <span>{rows.length}</span>
+          </h3>
+          {!rows.length ? (
+            <Empty>Sin movimientos en estas fechas.</Empty>
+          ) : (
+            <div className="table-scroll">
+              <table className="journal">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    {!owner && <th>Concepto / comentario</th>}
+                    <th>Categoría</th>
+                    <th>Apartamento</th>
+                    <th className="number">Monto (RD$)</th>
+                    {!owner && <th className="number">Saldo (RD$)</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((e) => (
+                    <tr key={e.id}>
+                      <td className="journal-date">{shortDate(e.date)}</td>
+                      {!owner && <td className="journal-memo">{e.description}</td>}
+                      <td className="journal-category">
+                        <span
+                          className={
+                            'tag ' + (e.amount < 0 ? 'sand' : e.category === 'Cuota' ? 'mint' : 'lilac')
+                          }
+                        >
+                          {e.category}
+                        </span>
+                        {e.category === 'Cuota y mora' && (
+                          <small>{e.fine ? 'Mora ' + money(e.fine) : 'Sin desglose'}</small>
+                        )}
+                      </td>
+                      <td className={e.unit ? 'journal-unit' : 'journal-unit journal-unlinked'}>
+                        {unit(e.unit) || '—'}
+                        {e.period && <small>{periodName(e.period)}</small>}
+                      </td>
+                      <td className={'number journal-amount ' + (e.amount < 0 ? 'red' : 'green')}>
+                        {e.amount > 0 ? '+' : ''}
+                        {num(e.amount)}
+                      </td>
+                      {!owner && <td className="number journal-balance">{num(e.balance)}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+        <footer className="report-note">
+          <p>
+            Caja general por fecha de movimiento. Los anticipos se incluyen al recibirlos.{' '}
+            {mix ? 'Los pagos sin desglose se contabilizan una sola vez. ' : ''}
+            {owner ? 'El detalle incluye solo tus pagos autorizados.' : ''}
+          </p>
+          <span>Generado el {shortDate(asOf)}</span>
+        </footer>
       </article>
     </>
   )
