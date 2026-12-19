@@ -1,19 +1,28 @@
 import { money, num, summarize, type Bucket, type View } from './model.ts'
 
-const income = ['#16816e', '#70c6b6', '#d3a84f', '#547da0', '#9882ad']
+// Alternar claros y oscuros ayuda a distinguir los sectores vecinos.
+const dark = (color: string) => ({ color, ink: '#fff' })
+const light = (color: string) => ({ color, ink: 'var(--ink)' })
+const income = [
+  dark('var(--accent)'),
+  light('var(--mist)'),
+  dark('var(--slate)'),
+  light('#85c9f7'),
+  dark('var(--navy)'),
+]
 const expenses = [
-  '#254d70',
-  '#467da5',
-  '#248b89',
-  '#55966f',
-  '#d5a448',
-  '#c7784e',
-  '#8378aa',
-  '#adb4be',
-  '#8c5972',
-  '#367075',
-  '#a2ae69',
-  '#b27a88',
+  dark('var(--navy)'),
+  light('var(--mist)'),
+  dark('var(--accent)'),
+  light('#85c9f7'),
+  dark('var(--ink)'),
+  light('#93abc0'),
+  dark('#5075a8'),
+  light('#c5dcf4'),
+  dark('var(--slate)'),
+  light('#87a6dc'),
+  dark('#42708d'),
+  light('#b3d1df'),
 ]
 const tau = Math.PI * 2
 const x = (a: number, r: number) => 175 + Math.sin(a) * r
@@ -61,12 +70,13 @@ function chartData(groups: Bucket[], kind: 'income' | 'expense', total: number) 
         angle = (start + end) / 2
       const pct = (100 * g[kind]) / total
       const percent = pct < 0.05 ? '<0.1' : pct.toFixed(1)
-      const color = palette[i % palette.length]
+      const { color, ink } = palette[i % palette.length]
       const side = Math.sin(angle) < 0 ? -1 : 1
       return {
         name: categoryName(g.key),
         amount: g[kind],
         color,
+        ink,
         start,
         end,
         angle,
@@ -112,7 +122,14 @@ function CategoryChart({
         aria-label={title + ' por categoría. Total ' + amount}
       >
         {!slices.length && (
-          <circle cx="175" cy="151" r="100" fill="none" stroke="#e5ecea" style={{ strokeWidth: 52 }} />
+          <circle
+            cx="175"
+            cy="151"
+            r="100"
+            fill="none"
+            stroke="var(--row)"
+            style={{ strokeWidth: 52 }}
+          />
         )}
         {slices.map((s) => (
           <g key={s.name}>
@@ -137,9 +154,6 @@ function CategoryChart({
           </g>
         ))}
         {slices.map((s) => {
-          const ink = ['#70c6b6', '#d3a84f', '#d5a448', '#adb4be', '#a2ae69'].includes(s.color)
-            ? '#181d22'
-            : '#fff'
           if (!s.tiny)
             return (
               <text
@@ -149,7 +163,7 @@ function CategoryChart({
                 textAnchor="middle"
                 x={x(s.angle, 100)}
                 y={y(s.angle, 100)}
-                fill={ink}
+                fill={s.ink}
               >
                 {s.percent}
               </text>
@@ -162,26 +176,21 @@ function CategoryChart({
             : 'M' + point(s.angle, 125) + ' L' + point(s.angle, 131) + ' L' + last + ' ' + ly
           return (
             <g key={s.name}>
-              <path
-                d={line}
-                stroke={kind === 'income' ? '#32887a' : '#65788a'}
-                fill="none"
-                style={{ strokeWidth: 1.6 }}
-              />
+              <path d={line} stroke="var(--steel)" fill="none" style={{ strokeWidth: 1.6 }} />
               <text
                 x={last + (corner ? 6 : s.side * 4)}
                 y={ly}
                 dominantBaseline="central"
                 textAnchor={corner || s.side > 0 ? 'start' : 'end'}
                 className="ring-value external"
-                fill="#1c3531"
+                fill="var(--ink)"
               >
                 {s.percent}
               </text>
             </g>
           )
         })}
-        <text x="175" y="136" textAnchor="middle" fontSize="13" fill="#5d706d">
+        <text x="175" y="136" textAnchor="middle" fontSize="13" fill="var(--muted)">
           Total {title.toLowerCase()}
         </text>
         <text
@@ -189,7 +198,7 @@ function CategoryChart({
           y="161"
           textAnchor="middle"
           fontSize={Math.min(18, 222 / amount.length)}
-          fill="#173932"
+          fill="var(--navy)"
           fontWeight="730"
         >
           {amount}

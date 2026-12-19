@@ -47,6 +47,7 @@ test('propietario móvil · consulta, impresión y límites de acceso', async ({
   await expect(page.getByText('Nuevo movimiento')).toHaveCount(0)
   await expect(page.getByText('Configuración')).toHaveCount(0)
   await expect(page.locator('.owner-summary')).toContainText('101')
+  await expect(page.locator('.ledger .symbol svg').first()).toBeVisible()
   await page.getByText('Ver mis cuotas').click()
   await expect(page.locator('tbody tr')).toHaveCount(1)
   await expect(page.getByRole('button', { name: /Cobrar|Ajustar mora/ })).toHaveCount(0)
@@ -374,6 +375,7 @@ test('el PDF conserva los iconos y colores de Movimientos y agrupa ocho gastos e
   await page.emulateMedia({ media: 'print' })
   await expect(page.locator('.journal .symbol svg')).toHaveCount(items.length)
   expect(await appearance('.journal')).toEqual(ledger)
+  await expect(page.locator('.report-ring path').first()).toHaveCSS('fill', 'rgb(4, 116, 196)')
   const categories = page.locator('.paired-legend .category-line')
   await expect(categories).toHaveCount(8)
   const positions = await categories.evaluateAll((lines) =>

@@ -5,14 +5,14 @@ import { linked, num, periodName, type Entry } from './model.ts'
 export function MovementIcon({ entry }: { entry: Entry }) {
   const Icon = linked(entry.category) ? House : entry.amount > 0 ? Landmark : Receipt
   return (
-    <span aria-hidden="true" className={'symbol ' + (entry.amount > 0 ? 'mint' : 'sand')}>
+    <span aria-hidden="true" className={'symbol ' + (entry.amount > 0 ? 'tone-blue' : 'tone-slate')}>
       <Icon size={17} />
     </span>
   )
 }
 
 export function CategoryBadge({ entry, applied = false }: { entry: Entry; applied?: boolean }) {
-  const tone = entry.amount < 0 ? 'sand' : entry.category === 'Cuota' ? 'mint' : 'lilac'
+  const tone = entry.amount < 0 ? 'tone-slate' : entry.category === 'Cuota' ? 'tone-blue' : 'tone-indigo'
   return (
     <span className={'tag ' + tone}>
       {applied && entry.period ? periodName(entry.period) : entry.category}

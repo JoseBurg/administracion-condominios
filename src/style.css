@@ -6,15 +6,26 @@
     14px/1.52 'Inter Variable',
     system-ui,
     sans-serif;
-  color: #182f2b;
-  background: #f4f7f6;
-  --pine: #0a6655;
-  --muted: #5d706d;
-  --edge: #dee7e4;
-  --tint: #e9f6ef;
-  --green: #08785b;
-  --orange: #b84d32;
-  --peach: #fdf0e8;
+  /* Figma 23 · Sapphire Nightfall Whisper */
+  --accent: #0474c4;
+  --steel: #5379ae;
+  --slate: #2c444c;
+  --mist: #a8c4ec;
+  --navy: #06457f;
+  --ink: #262b40;
+  --muted: #50647d;
+  --page: #f2f6fc;
+  --edge: #d6e2f2;
+  --tint: #e5effc;
+  --soft: #f3f7fe;
+  --subtle: #edf3fc;
+  --row: #e4ecf7;
+  --field: #b2c6df;
+  --credit: #08785b;
+  --debit: #b34236;
+  color: var(--ink);
+  background: var(--page);
+  accent-color: var(--accent);
   --gap: 20px;
   font-synthesis: none;
 }
@@ -98,14 +109,14 @@ summary:focus-visible,
 select:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #58bda9;
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 input:not([type='checkbox'], [type='range']),
 select,
 textarea {
   background: white;
-  border: 1px solid #cad8d3;
+  border: 1px solid var(--field);
   padding: 10px 12px;
   width: 100%;
   min-width: 0;
@@ -130,14 +141,14 @@ form button {
   min-height: 40px;
 }
 input[type='checkbox'] {
-  accent-color: var(--pine);
+  accent-color: var(--navy);
   width: 17px;
   height: 17px;
   flex: none;
 }
 input::placeholder,
 textarea::placeholder {
-  color: #738682;
+  color: var(--muted);
 }
 small {
   display: block;
@@ -155,26 +166,26 @@ small {
   font-size: 13px;
 }
 .green {
-  color: var(--green);
+  color: var(--credit);
 }
 .red,
 .link.red {
-  color: var(--orange);
+  color: var(--debit);
 }
 .bold {
   font-weight: 600;
 }
-.mint {
+.tone-blue {
   background: var(--tint);
-  color: var(--green);
+  color: var(--navy);
 }
-.sand {
-  color: #a6482e;
-  background: var(--peach);
+.tone-slate {
+  background: #e9eff2;
+  color: var(--slate);
 }
-.lilac {
-  background: #f2effd;
-  color: #665197;
+.tone-indigo {
+  background: #e9ecf9;
+  color: #3e5082;
 }
 .primary,
 .secondary,
@@ -188,24 +199,24 @@ small {
   padding: 0 16px;
 }
 .primary {
-  background: var(--pine);
+  background: var(--accent);
   color: white;
-  box-shadow: 0 2px 3px #153e3320;
+  box-shadow: 0 2px 4px #06457f20;
 }
 .primary:hover {
-  background: #075143;
+  background: var(--navy);
 }
 .secondary,
 .period {
   background: white;
-  border: 1px solid #d5e1de;
+  border: 1px solid var(--field);
 }
 .secondary:hover {
-  border-color: #89aea4;
-  background: #f9fbfa;
+  border-color: var(--steel);
+  background: var(--soft);
 }
 .danger {
-  background: #b53825;
+  background: var(--debit);
   color: white;
 }
 .icon,
@@ -213,7 +224,7 @@ small {
   padding: 0;
   min-width: 36px;
   min-height: 36px;
-  color: var(--pine);
+  color: var(--navy);
 }
 .icon:hover {
   background: var(--tint);
@@ -268,7 +279,7 @@ nav,
 .brand {
   gap: 9px;
   font-size: 24px;
-  color: #0b6253;
+  color: var(--navy);
   letter-spacing: -1.2px;
   font-weight: 730;
 }
@@ -281,7 +292,7 @@ nav,
   padding-left: 25px;
 }
 .buildings svg {
-  color: var(--pine);
+  color: var(--navy);
   position: absolute;
   pointer-events: none;
 }
@@ -320,8 +331,8 @@ nav,
   flex: none;
 }
 .avatar {
-  background: #e1efe9;
-  color: var(--pine);
+  background: var(--tint);
+  color: var(--navy);
   font-weight: 670;
 }
 nav {
@@ -341,8 +352,8 @@ nav button {
 }
 nav button[aria-current],
 nav button:hover {
-  color: var(--pine);
-  border-bottom-color: var(--pine);
+  color: var(--navy);
+  border-bottom-color: var(--accent);
 }
 nav button[aria-current] {
   font-weight: 650;
@@ -414,7 +425,7 @@ dialog {
   border-radius: 17px;
   border: 1px solid var(--edge);
   background: white;
-  box-shadow: 0 2px 5px #0d443509;
+  box-shadow: 0 2px 5px #06457f0a;
   min-width: 0;
 }
 .panel {
@@ -447,11 +458,11 @@ dialog {
 .round {
   width: 29px;
   background: var(--tint);
-  color: var(--green);
+  color: var(--navy);
 }
 .k2 .round {
-  background: var(--peach);
-  color: var(--orange);
+  background: #e9eff2;
+  color: var(--slate);
 }
 .kpi strong,
 .big {
@@ -476,20 +487,24 @@ dialog {
   font-size: 12.5px;
 }
 .k0 {
-  background: #0e4c44 url('/edificio.svg') no-repeat right bottom;
-  background-size: auto 100%;
-  color: white;
-  border-color: transparent;
+  background:
+    url('/edificio.svg') no-repeat right bottom,
+    linear-gradient(115deg, #e8f2ff, #c7dcf9);
+  background-size:
+    auto 100%,
+    cover;
+  color: var(--navy);
+  border-color: #c5d9f4;
 }
 .k0 .round {
   width: auto;
   background: transparent;
-  color: #d9f8ec;
+  color: var(--accent);
   min-height: 29px;
 }
 .k0 .muted,
 .k0 .klabel {
-  color: #def3e8;
+  color: var(--slate);
 }
 .k0 strong,
 .k0 .muted {
@@ -554,7 +569,7 @@ dialog {
   touch-action: pan-y;
 }
 .plot:has(:focus-visible) {
-  outline: 2px solid var(--pine);
+  outline: 2px solid var(--navy);
   outline-offset: 7px;
 }
 .point {
@@ -563,10 +578,10 @@ dialog {
   width: 7px;
   background: white;
   transform: translate(-50%, -50%);
-  border: 2px solid #09866b;
+  border: 2px solid var(--accent);
 }
 .point.on {
-  background: #09866b;
+  background: var(--accent);
   height: 11px;
   width: 11px;
 }
@@ -602,7 +617,7 @@ dialog {
   color: var(--muted);
 }
 .donut b {
-  color: #193631;
+  color: var(--ink);
   font-size: 26px;
   letter-spacing: -1px;
 }
@@ -616,32 +631,32 @@ dialog {
   gap: 9px;
 }
 .legend i {
-  background: #0a876b;
+  background: var(--accent);
   width: 10px;
   height: 10px;
   border-radius: 50%;
 }
 .legend div:nth-child(2) i {
-  background: #e9af58;
+  background: var(--mist);
 }
 .legend div:last-child i {
-  background: #e4ece9;
+  background: var(--row);
 }
 .legend b {
   margin-left: auto;
 }
 .insight,
 .warn {
-  background: #edf7f2;
-  color: #0c634f;
+  background: var(--soft);
+  color: var(--navy);
   gap: 9px;
   border-radius: 10px;
   padding: 12px 14px;
   font-size: 13px;
 }
 .warn {
-  background: #fff1e8;
-  color: #9a361f;
+  background: #fff1ee;
+  color: #97362d;
 }
 .tag {
   font-size: 11.5px;
@@ -696,16 +711,16 @@ table {
 }
 th,
 td {
-  border-bottom: 1px solid #e7eeec;
+  border-bottom: 1px solid var(--row);
   padding: 12px 14px;
 }
 th {
   font-size: 12px;
   font-weight: 550;
   color: var(--muted);
-  background: #f7f9f8;
+  background: var(--soft);
   white-space: nowrap;
-  border-top: 1px solid #e7eeec;
+  border-top: 1px solid var(--row);
 }
 .ledger tr > *:first-child {
   padding-left: 24px;
@@ -725,7 +740,7 @@ td > svg {
 }
 .hit:hover,
 .list-row:not(:disabled):hover {
-  background: #f7faf9;
+  background: var(--soft);
 }
 .concept {
   font-size: 13px;
@@ -768,14 +783,14 @@ dialog {
   width: min(520px, 94vw);
   max-height: 91dvh;
   padding: 25px;
-  box-shadow: 0 20px 100px #132d2540;
+  box-shadow: 0 20px 100px #262b4040;
   color: inherit;
 }
 dialog.wide {
   width: min(860px, 96vw);
 }
 dialog::backdrop {
-  background: #0a28255c;
+  background: #14274c5c;
   backdrop-filter: blur(3px);
 }
 .dialog-head {
@@ -791,7 +806,7 @@ dialog::backdrop {
 .tabs {
   display: flex;
   gap: 4px;
-  background: #f1f5f3;
+  background: var(--tint);
   padding: 4px;
   border-radius: 11px;
 }
@@ -806,9 +821,9 @@ dialog::backdrop {
 }
 .segmented button[aria-pressed='true'],
 .tabs button[aria-pressed='true'] {
-  color: var(--pine);
+  color: var(--navy);
   background: white;
-  box-shadow: 0 1px 4px #0d443518;
+  box-shadow: 0 1px 4px #06457f1a;
 }
 .check {
   gap: 8px;
@@ -847,7 +862,7 @@ pre {
   max-height: 260px;
   overflow: auto;
   border-radius: 10px;
-  background: #f6f8f7;
+  background: var(--soft);
   padding: 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -862,7 +877,7 @@ fieldset {
   overflow: auto;
 }
 .toast {
-  background: #114e41;
+  background: var(--navy);
   color: white;
   position: fixed;
   bottom: 24px;
@@ -873,7 +888,7 @@ fieldset {
   border-radius: 12px;
   max-width: 90%;
   width: max-content;
-  box-shadow: 0 4px 25px #0c322332;
+  box-shadow: 0 4px 25px #262b4032;
 }
 .toast svg {
   width: 18px;
@@ -889,7 +904,7 @@ fieldset {
   font-size: 17px;
   padding-inline: 13px;
   font-weight: 600;
-  color: var(--pine);
+  color: var(--navy);
 }
 .due-options .link {
   display: flex;
@@ -898,8 +913,8 @@ fieldset {
 .terms,
 .account-access,
 .account-total {
-  background: #eff7f4;
-  border: 1px solid #dcebe5;
+  background: var(--soft);
+  border: 1px solid var(--edge);
   border-radius: 14px;
   padding: 16px;
 }
@@ -909,7 +924,7 @@ fieldset {
 }
 .terms h3,
 .account-access b {
-  color: #154c3f;
+  color: var(--navy);
 }
 .terms p,
 .terms small {
@@ -932,12 +947,12 @@ fieldset {
   min-width: 175px;
 }
 .account-total {
-  background: #104d43;
-  color: white;
+  background: var(--tint);
+  color: var(--navy);
   padding: 18px 20px;
 }
 .account-total small {
-  color: #daf2ea;
+  color: var(--slate);
 }
 .account-total strong {
   font-size: 24px;
@@ -956,7 +971,7 @@ fieldset {
   min-width: 152px;
 }
 .account-row > b {
-  color: #145948;
+  color: var(--navy);
 }
 .statement textarea {
   font: inherit;
@@ -1015,7 +1030,7 @@ fieldset {
 }
 .letterhead {
   padding-bottom: 22px;
-  border-bottom: 2px solid var(--pine);
+  border-bottom: 2px solid var(--navy);
 }
 .letterhead > div {
   min-width: 0;
@@ -1024,7 +1039,7 @@ fieldset {
 .paper .letterhead h2 {
   font-size: clamp(25px, 3.2vw, 30px);
   margin-bottom: 4px;
-  color: #163d35;
+  color: var(--navy);
 }
 .letterhead span {
   color: var(--muted);
@@ -1034,8 +1049,8 @@ fieldset {
   margin-top: 20px;
 }
 .owner-summary {
-  background: #0f5146;
-  color: white;
+  background: linear-gradient(110deg, var(--tint), #d7e7fc);
+  color: var(--navy);
   flex-wrap: wrap;
   gap: 20px;
 }
@@ -1048,14 +1063,14 @@ fieldset {
   margin: 14px 0 4px;
 }
 .owner-summary p {
-  color: #c4e6db;
+  color: var(--slate);
   font-size: 13px;
 }
 .owner-summary b {
   font-size: 21px;
 }
 .owner-summary button {
-  color: var(--pine);
+  color: var(--navy);
 }
 .owner-report .kpis {
   margin-top: 14px;
@@ -1073,7 +1088,7 @@ fieldset {
   background: white;
   border-radius: 24px;
   overflow: hidden;
-  box-shadow: 0 12px 80px #0f433e12;
+  box-shadow: 0 12px 80px #06457f17;
   border: 1px solid var(--edge);
 }
 .welcome,
@@ -1081,22 +1096,18 @@ fieldset {
   padding: clamp(26px, 4vw, 54px);
 }
 .welcome {
-  background: #0e4c44 url('/edificio.svg') right bottom/57% auto no-repeat;
-  color: white;
+  background:
+    url('/edificio.svg') right bottom/57% auto no-repeat,
+    linear-gradient(150deg, #edf5ff 5%, #c9def9 75%, var(--mist));
+  color: var(--navy);
   min-height: 510px;
-}
-.welcome .brand {
-  color: white;
-}
-.welcome .brand img {
-  filter: brightness(0) invert(1);
 }
 .welcome h1 {
   margin: 54px 0 14px;
   font-size: 35px;
 }
 .welcome p {
-  color: #cfede3;
+  color: var(--slate);
   max-width: 260px;
 }
 .access {
@@ -1112,7 +1123,7 @@ fieldset {
   color: var(--muted);
 }
 .access > svg {
-  color: var(--green);
+  color: var(--accent);
 }
 .access button {
   min-height: 46px;
@@ -1152,7 +1163,9 @@ fieldset {
     gap: 0;
   }
   .k0 {
-    background-size: 39% auto;
+    background-size:
+      39% auto,
+      cover;
   }
   .wide-col {
     display: none;
@@ -1234,7 +1247,9 @@ fieldset {
   .k0 {
     grid-column: 1/-1;
     min-height: 137px;
-    background-size: auto 105%;
+    background-size:
+      auto 105%,
+      cover;
   }
   .k0 strong {
     font-size: 30px;
@@ -1260,7 +1275,9 @@ fieldset {
   }
   .welcome {
     min-height: 230px;
-    background-size: auto 58%;
+    background-size:
+      auto 58%,
+      cover;
   }
   .welcome h1 {
     font-size: 25px;
@@ -1343,7 +1360,9 @@ fieldset {
     gap: 18px;
   }
   .kpi.k0 {
-    background-size: 43% auto;
+    background-size:
+      43% auto,
+      cover;
   }
   .kpi.k1,
   .kpi.k2 {
@@ -1377,8 +1396,19 @@ fieldset {
     font-size: 12px;
     gap: 4px;
   }
+  .concept {
+    gap: 7px;
+  }
   .concept .symbol {
-    display: none;
+    width: 25px;
+    border-radius: 7px;
+  }
+  .concept .symbol svg {
+    width: 15px;
+    height: 15px;
+  }
+  .concept small {
+    font-size: 11px;
   }
   .concept,
   table {
@@ -1459,7 +1489,7 @@ fieldset {
     display: block;
   }
   .account-print h1 {
-    color: var(--pine);
+    color: var(--navy);
     font-size: 20pt;
     margin-bottom: 10px;
   }
@@ -1467,8 +1497,8 @@ fieldset {
     margin: 16px 0;
   }
   .account-print .account-total {
-    color: #15382f;
-    background: #eff7f4;
+    color: var(--navy);
+    background: var(--soft);
   }
   .account-print .account-total small {
     color: var(--muted);
@@ -1551,7 +1581,7 @@ fieldset {
   gap: 12px;
 }
 .access label input {
-  color: #192f2b;
+  color: var(--ink);
 }
 .access .warn,
 .access .insight {
@@ -1562,7 +1592,9 @@ fieldset {
     padding-block: 36px;
   }
   .welcome {
-    background-size: 62% auto;
+    background-size:
+      62% auto,
+      cover;
   }
 }
 code {
@@ -1571,14 +1603,16 @@ code {
 .demo-link {
   font-size: 12.5px;
   text-align: center;
-  color: var(--pine);
+  color: var(--navy);
   text-underline-offset: 3px;
   padding-top: 13px;
   border-top: 1px solid var(--edge);
 }
 @media (max-width: 420px) {
   .welcome {
-    background-size: 49% auto;
+    background-size:
+      49% auto,
+      cover;
   }
   .welcome h1 {
     max-width: 92%;

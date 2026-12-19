@@ -67,14 +67,14 @@ export function Trend({ v }: { v: View }) {
         <svg preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
           <defs>
             <linearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="#0c9775" stopOpacity=".22" />
-              <stop offset="1" stopColor="#0c9775" stopOpacity=".01" />
+              <stop stopColor="var(--accent)" stopOpacity=".22" />
+              <stop offset="1" stopColor="var(--accent)" stopOpacity=".01" />
             </linearGradient>
           </defs>
           <path d={line + ' L100 ' + y(0) + ' H0Z'} fill="url(#shade)" />
           <path
             d={line}
-            stroke="#09866b"
+            stroke="var(--accent)"
             fill="none"
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="round"
@@ -149,11 +149,11 @@ export function Collection({ v, go }: { v: View; go: () => void }) {
               className="donut"
               style={{
                 background:
-                  'conic-gradient(#0a876b 0 ' +
+                  'conic-gradient(var(--accent) 0 ' +
                   (done / ds.length) * 100 +
-                  '%, #e9af58 0 ' +
+                  '%, var(--mist) 0 ' +
                   ((partial + done) / ds.length) * 100 +
-                  '%, #e4ece9 0)',
+                  '%, var(--row) 0)',
               }}
             >
               <div>

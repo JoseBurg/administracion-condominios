@@ -158,7 +158,7 @@ function Financial({
             <small>Saldo al corte</small>
             <b>{money(closing)}</b>
           </div>
-          <span className="tag mint">{state}</span>
+          <span className="tag tone-blue">{state}</span>
         </div>
         <Breakdown v={v} annual={annual} />
         {annual && (

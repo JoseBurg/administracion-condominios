@@ -361,7 +361,11 @@ export function Dues({
                     {d.deadline && <small>Límite · {shortDate(d.deadline)}</small>}
                   </td>
                   <td>
-                    <span className={'tag ' + (d.pending ? 'lilac' : remaining(d) ? 'sand' : 'mint')}>
+                    <span
+                      className={
+                        'tag ' + (d.pending ? 'tone-indigo' : remaining(d) ? 'tone-slate' : 'tone-blue')
+                      }
+                    >
                       {status(d)}
                     </span>
                     {!!opening(d) && <small>Saldo inicial · {num(opening(d))}</small>}

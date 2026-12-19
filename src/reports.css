@@ -15,7 +15,7 @@
 }
 .reports-switch {
   border: 1px solid var(--edge);
-  background: #e9efec;
+  background: var(--tint);
 }
 .reports-switch button {
   min-height: 34px;
@@ -38,7 +38,7 @@
 .paper .report-period h2 {
   font-size: 17px;
   font-weight: 600;
-  color: #203e37;
+  color: var(--navy);
 }
 .paper .cash-summary {
   justify-content: start;
@@ -57,9 +57,9 @@
   margin-left: auto;
 }
 .report-figures {
-  --border: #d9e4e1;
+  --border: var(--edge);
   background: #fff;
-  color: #182f2b;
+  color: var(--ink);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 21px clamp(16px, 2vw, 30px) 17px;
@@ -88,7 +88,7 @@
 }
 .percent-title {
   font-size: 12px;
-  color: #60706e;
+  color: var(--muted);
   font-weight: 580;
   margin-top: 4px;
 }
@@ -169,7 +169,7 @@
 }
 .category-empty {
   text-align: center;
-  color: #60706e;
+  color: var(--muted);
 }
 .sr-percentage {
   position: absolute;
@@ -189,10 +189,10 @@
   font-size: 17px;
 }
 .period-net .credit {
-  color: #08785b;
+  color: var(--credit);
 }
 .period-net .debit {
-  color: #b53a29;
+  color: var(--debit);
 }
 .cash-trend,
 .movement-history {
@@ -201,8 +201,8 @@
 .movement-history h3 span {
   font-size: 12px;
   margin-left: 4px;
-  background: #eff4f2;
-  color: #506d64;
+  background: var(--subtle);
+  color: var(--slate);
   padding: 3px 8px;
   border-radius: 8px;
   letter-spacing: 0;
@@ -287,8 +287,8 @@
   font-variant-numeric: tabular-nums;
 }
 .group-sheet th {
-  background: #134c42;
-  color: white;
+  background: var(--tint);
+  color: var(--navy);
   font-size: 13px;
   white-space: normal;
   font-weight: 590;
@@ -298,7 +298,7 @@
   display: inline-block;
 }
 .group-sheet tr:nth-child(even) {
-  background: #f0f6f3;
+  background: var(--soft);
 }
 .group-sheet td:first-child {
   font-weight: 650;
@@ -475,10 +475,6 @@
   .group-sheet th,
   .group-sheet td {
     padding: 9px 14px;
-  }
-  .group-sheet th {
-    background: #dfeee7;
-    color: #133b33;
   }
   .paper .letterhead {
     align-items: start;

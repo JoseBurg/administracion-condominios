@@ -25,11 +25,16 @@ async function saveImage(table: (string | number)[][], filename: string) {
   canvas.height = Math.ceil(height * scale)
   ctx.scale(scale, scale)
   ctx.textBaseline = 'middle'
+  const theme = getComputedStyle(document.documentElement)
+  const header = theme.getPropertyValue('--tint').trim()
+  const stripe = theme.getPropertyValue('--soft').trim()
+  const title = theme.getPropertyValue('--navy').trim()
+  const ink = theme.getPropertyValue('--ink').trim()
   table.forEach((line, i) => {
-    ctx.fillStyle = i === 0 ? '#134c42' : i % 2 === 0 ? '#edf6f3' : '#ffffff'
+    ctx.fillStyle = i === 0 ? header : i % 2 === 0 ? stripe : 'white'
     ctx.fillRect(0, i * 66, width + 1, 67)
     ctx.font = font(i === 0 ? 650 : 550, i === 0 ? 21 : 23)
-    ctx.fillStyle = i === 0 ? 'white' : '#172f2a'
+    ctx.fillStyle = i === 0 ? title : ink
     let left = 0
     line.forEach((cell, j) => {
       ctx.textAlign = j ? 'right' : 'left'

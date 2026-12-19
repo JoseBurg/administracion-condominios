@@ -173,7 +173,7 @@ function AccountInfo({ b, u, collect }: { b: Building; u: Unit; collect: (d: Due
               </small>
             </div>
             {d.pending ? (
-              <span className="tag sand">Revisar · {money(d.pending)}</span>
+              <span className="tag tone-slate">Revisar · {money(d.pending)}</span>
             ) : (
               <>
                 <div>
