@@ -187,6 +187,18 @@ small {
   background: #e9ecf9;
   color: #3e5082;
 }
+.category-fee {
+  background: #e9f6ef;
+  color: var(--credit);
+}
+.category-expense {
+  background: #fdf0e8;
+  color: #a6482e;
+}
+.category-income {
+  background: #f2effd;
+  color: #665197;
+}
 .primary,
 .secondary,
 .danger,

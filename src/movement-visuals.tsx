@@ -12,7 +12,12 @@ export function MovementIcon({ entry }: { entry: Entry }) {
 }
 
 export function CategoryBadge({ entry, applied = false }: { entry: Entry; applied?: boolean }) {
-  const tone = entry.amount < 0 ? 'tone-slate' : entry.category === 'Cuota' ? 'tone-blue' : 'tone-indigo'
+  const tone =
+    entry.amount < 0
+      ? 'category-expense'
+      : entry.category === 'Cuota'
+        ? 'category-fee'
+        : 'category-income'
   return (
     <span className={'tag ' + tone}>
       {applied && entry.period ? periodName(entry.period) : entry.category}

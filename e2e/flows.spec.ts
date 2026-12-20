@@ -371,6 +371,10 @@ test('el PDF conserva los iconos y colores de Movimientos y agrupa ocho gastos e
     )
   const ledger = await appearance('.ledger')
   expect(new Set(ledger.map((row) => row.icon)).size).toBe(3)
+  const badge = (name: string) => ledger.find((row) => row.category === name)?.tag
+  expect(badge('Cuota')).toEqual(['rgb(8, 120, 91)', 'rgb(233, 246, 239)'])
+  expect(badge('Nómina')).toEqual(['rgb(166, 72, 46)', 'rgb(253, 240, 232)'])
+  expect(badge('Devolución')).toEqual(['rgb(102, 81, 151)', 'rgb(242, 239, 253)'])
   await nav.getByText('Reportes').click()
   await page.emulateMedia({ media: 'print' })
   await expect(page.locator('.journal .symbol svg')).toHaveCount(items.length)
