@@ -117,7 +117,7 @@
 }
 .category-line {
   display: grid;
-  grid-template-columns: 9px minmax(0, 1fr) auto;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   line-height: 1.5;
@@ -126,8 +126,8 @@
   overflow-wrap: anywhere;
 }
 .category-line i {
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   print-color-adjust: exact;
 }
@@ -155,13 +155,13 @@
   justify-content: space-between;
   flex-wrap: wrap;
   align-content: center;
-  padding-left: 14px;
+  padding-left: 17px;
   gap: 0 5px;
 }
 .paired-legend i {
   position: absolute;
   left: 0;
-  top: calc(0.75em - 4px);
+  top: calc(0.75em - 6px);
 }
 .paired-legend strong {
   margin-left: auto;
@@ -526,16 +526,16 @@
   }
   .paired-legend .category-line {
     font-size: 10.5px;
-    padding-left: 10px;
+    padding-left: 13px;
     column-gap: 4px;
   }
   .paired-legend strong {
     font-size: 10.5px;
   }
   .paired-legend i {
-    width: 6px;
-    height: 6px;
-    top: calc(0.75em - 3px);
+    width: 9px;
+    height: 9px;
+    top: calc(0.75em - 4.5px);
   }
   .period-net {
     padding-top: 10px;

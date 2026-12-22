@@ -100,6 +100,18 @@ service cloud.firestore {
         allow delete: if canManage();
       }
 
+      // El identificador del calendario es privado por administrador y edificio.
+      // El permiso temporal de Google nunca se guarda en Firestore.
+      match /calendarLinks/{uid} {
+        function own() {return admin(b) && request.auth.uid == uid;}
+        allow get: if own();
+        allow create,update: if own()
+          && request.resource.data.keys().hasOnly(['calendarId','active'])
+          && request.resource.data.active is bool
+          && request.resource.data.calendarId is string
+          && request.resource.data.calendarId.matches('[A-Za-z0-9_-]{5,180}@group[.]calendar[.]google[.]com');
+      }
+
       match /units/{u} {
         function validUnit(p) {
           return p.keys().hasOnly(['id','label','starts','ends','rates','terms']) && p.id == u

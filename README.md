@@ -47,7 +47,15 @@ Después de [activar la invitación](OPERACION.md), la cuenta principal crea edi
 4. Cuando ya hayas pagado al proveedor, abre la cuenta y usa **Registrar pago** con la fecha real. Esto registra el importe completo una vez en **Movimientos** y en los reportes de caja del período del pago. Evita duplicarlo como gasto manual o en una importación. Pórtico no realiza transferencias bancarias.
 5. Si hay un error, puedes anular el gasto en **Movimientos** mientras la caja esté abierta. La factura volverá a pendientes y podrás editarla. **Retirar** elimina solo el vencimiento pendiente seleccionado y deja constancia en el historial.
 
-Los avisos se consultan en la aplicación. Para recibir recordatorios externos, usa **Exportar calendario** e importa el archivo `.ics` en un calendario privado. Incluye los vencimientos pendientes desde hoy a las 9 a. m. de Santo Domingo con el proveedor, el concepto y el condominio. Los avisos dependen de la compatibilidad y los permisos del calendario. Es una copia sin sincronización. Al cambiar o pagar una cuenta, actualiza también el evento importado.
+### Avisos de Google Calendar
+
+1. Entra con Google como administrador. En **Cuentas por pagar**, debajo del calendario, abre **Google Calendar → Conectar con Google** y concede el permiso en la misma cuenta. Actívalo una vez por condominio.
+2. Pórtico crea un calendario separado para ese condominio. Envía el proveedor, la categoría, el nombre del condominio y la fecha de cada cuenta pendiente desde hoy. El monto y los comentarios se quedan en Pórtico. Las modificaciones de Google Calendar no cambian la caja.
+3. En el celular abre Google Calendar con la misma cuenta. Comprueba que el calendario de Pórtico esté visible, tenga la [sincronización activa](https://support.google.com/calendar/answer/6261951?hl=es) y que la aplicación tenga permiso para [mostrar notificaciones](https://support.google.com/calendar/answer/37242?hl=es). Los avisos se programan a las 9 a. m. de Santo Domingo el día del vencimiento y con los días previos elegidos. Si ese momento ya pasó, consulta la agenda de Pórtico.
+4. Mientras Pórtico esté abierto y autorizado, se enviarán las altas y modificaciones y se retirarán los eventos de las cuentas pagadas o eliminadas. Una anulación vuelve a programar la cuenta si su fecha es hoy o posterior. Espera a ver **Actualizado** antes de cerrar la pestaña. Los avisos que ya están en Google Calendar siguen funcionando con la web cerrada.
+5. Al iniciar sesión en este navegador puedes marcar **Sincronizar mis calendarios de Pórtico**. Tras una recarga o si caducó el permiso temporal, pulsa **Reconectar con Google**. Pórtico aplicará los cambios pendientes. **Pausar** detiene el envío de cambios para ese condominio y conserva los eventos ya creados.
+
+**Exportar calendario** descarga una copia independiente en formato `.ics`. Evita importar los mismos vencimientos si activaste la conexión con Google. Los registros importados con anterioridad se administran manualmente.
 
 ## Reportes financieros y para grupos
 

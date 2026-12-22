@@ -33,6 +33,14 @@ GitHub Pages publica la raíz de la rama `main`. El archivo `.nojekyll` permite 
 4. En **Configuración → Accesos**, autoriza cada correo para ese edificio. Elige Administrador o Propietario. Para los propietarios selecciona sus unidades y el mes de inicio. La cuenta queda vinculada al UID en el primer acceso. No se envía una invitación automática.
 5. Si el titular cambia, retira los permisos anteriores y autoriza al nuevo titular con la fecha correcta. Eliminar el permiso de plataforma evita crear más edificios. Las membresías de edificios ya existentes se gestionan por separado. Para transferir la cuenta fundadora, planifica un cambio controlado en la consola y conserva otro administrador autorizado.
 
+### Google Calendar
+
+Habilita la [API de Calendar en el proyecto](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com?project=administracion-condomini-1ab49) y publica las reglas de Firestore antes de actualizar Pages. La integración solicita el [permiso de Google para calendarios creados por la aplicación](https://developers.google.com/workspace/calendar/api/auth) (`calendar.app.created`) mediante el proveedor de Google de Firebase. La demostración pública no conecta cuentas personales.
+
+El vínculo en `buildings/{edificio}/calendarLinks/{uid}` solo guarda el identificador del calendario secundario y si está activo. Cada administrador accede únicamente a su vínculo. La autorización de Calendar se mantiene en memoria durante la sesión y se descarta al salir. El navegador recuerda únicamente si debe ofrecer la opción de sincronizar al entrar. Para retirar la autorización, revisa las [conexiones de la cuenta de Google](https://myaccount.google.com/connections).
+
+La web observa las cuentas pendientes confirmadas por Firestore y compara los eventos identificados por edificio, cuenta y tipo de aviso. Para anticipaciones de 29 o 30 días, crea un segundo evento dado el [límite de cuatro semanas de Google](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert). Si caduca el acceso, hay que reconectar. La sincronización se ejecuta en el navegador. Un corte de red o un error de Calendar no revierte los movimientos guardados en Firestore.
+
 ## 5. Integridad y límites
 
 Los movimientos se registran en centavos. Cada edificio tiene su propio libro mensual privado, tarifas, unidades, permisos, historial de cambios, pagos sin notas privadas y resúmenes agregados. Los propietarios acceden a sus propios pagos desde el mes autorizado y pueden generar informes generales sin obtener los conceptos internos del libro. Se toma el más antiguo entre mes de caja y mes aplicado para evitar revelar pagos anteriores a la autorización. La ficha del edificio contiene también los flujos netos mensuales necesarios para reconstruir el saldo de apertura.

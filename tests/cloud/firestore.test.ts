@@ -18,6 +18,8 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 import { createStore } from '../../src/cloud/store.ts'
+import { observeCalendar, type SyncState } from '../../src/cloud/calendar.ts'
+import { setTimeout as delay } from 'node:timers/promises'
 import { monthlyBills } from '../../src/payables.ts'
 import { nowMonth, shift, today, type View, type Entry, type Session } from '../../src/model.ts'
 let env: RulesTestEnvironment
@@ -68,6 +70,115 @@ before(async () => {
 })
 after(async () => {
   await env?.cleanup()
+})
+test('el calendario es personal por administrador y condominio y solo permite guardar el vínculo', async () => {
+  const manager = access('manager'),
+    second = access('secondadmin'),
+    resident = access('resident2')
+  const { id: building } = await manager.call<{ id: string }>(setup)
+  const path = 'buildings/' + building + '/calendarLinks/'
+  const ref = doc(manager.db, path + 'manager')
+  const data = { active: true, calendarId: 'calendario1@group.calendar.google.com' }
+  await manager.view(building)
+  await manager.call({
+    op: 'grant',
+    building,
+    email: 'secondadmin@example.test',
+    role: 'admin',
+    units: [],
+    since: start,
+  })
+  await second.session()
+  await setDoc(ref, data)
+  await updateDoc(ref, { active: false })
+  assert.equal((await getDoc(ref)).data()?.active, false)
+  await assertFails(getDoc(doc(second.db, path + 'manager')))
+  await assertFails(getDocs(collection(manager.db, 'buildings', building, 'calendarLinks')))
+  await assertFails(setDoc(doc(resident.db, path + 'resident2'), data))
+  await assertFails(updateDoc(ref, { token: 'no' }))
+  await assertFails(updateDoc(ref, { calendarId: 'primary' }))
+  await setDoc(doc(second.db, path + 'secondadmin'), data)
+})
+test('el vínculo escucha el alta y pago en Firestore, respeta la pausa y se recupera al reconectar', async () => {
+  const a = access('manager')
+  const { id } = await a.call<{ id: string }>(setup)
+  const bill = {
+    id: crypto.randomUUID(),
+    vendor: 'Proveedor de prueba',
+    concept: 'Recibo',
+    category: 'Gas',
+    amount: 152910,
+    due: today(),
+    notice: 4,
+  } as const
+  const events = new Map<string, unknown>()
+  let calendars = 0
+  let state: SyncState['status'] = 'loading'
+  let key: string | undefined
+  const grant = {
+    read: () => key,
+    request: async () => (key = 'test'),
+    forget: () => {
+      key = undefined
+    },
+  }
+  const send: typeof fetch = async (url, opts) => {
+    if (!key) return Response.json({ error: {} }, { status: 401 })
+    const path = new URL(String(url)).pathname
+    if (path.endsWith('/calendars')) {
+      calendars++
+      return Response.json({ id: 'test-calendar@group.calendar.google.com' })
+    }
+    if (opts?.method === 'POST') {
+      const event = JSON.parse(String(opts.body))
+      events.set(event.id, event)
+      return Response.json(event)
+    }
+    if (opts?.method === 'DELETE') {
+      events.delete(path.split('/').at(-1)!)
+      return new Response(null, { status: 204 })
+    }
+    return Response.json({ accessRole: 'owner', items: [...events.values()] })
+  }
+  const control = observeCalendar(
+    a.db,
+    'manager',
+    { id, name: setup.name },
+    grant,
+    (s) => {
+      state = s.status
+    },
+    send,
+  )
+  async function waitFor(expected: string, count: number) {
+    for (let i = 0; i < 150 && (state !== expected || events.size !== count); i++) await delay(40)
+    assert.equal(state, expected)
+    assert.equal(events.size, count)
+  }
+  try {
+    await waitFor('off', 0)
+    await control.connect()
+    await waitFor('ready', 0)
+    await a.view(id)
+    await a.call({ op: 'addBills', building: id, bills: [bill] })
+    await waitFor('ready', 1)
+    await control.pause()
+    await waitFor('paused', 1)
+    await a.view(id)
+    await a.call({ op: 'payBill', building: id, target: bill.id, amount: bill.amount, date: today() })
+    await waitFor('paused', 1)
+    await control.connect()
+    await waitFor('ready', 0)
+    const [entry] = (await a.view(id)).entries
+    grant.forget()
+    await a.call({ op: 'correct', building: id, target: entry.id, entry: null, reason: 'Anular pago' })
+    await waitFor('auth', 0)
+    await control.connect()
+    await waitFor('ready', 1)
+    assert.equal(calendars, 1)
+  } finally {
+    control.close()
+  }
 })
 test('las cuentas son privadas, auditadas y el pago y su anulación son atómicos', async () => {
   const a = access('manager'),

@@ -48,6 +48,7 @@ import { Entries, Dues, Movement, ImportButton } from './ledger.tsx'
 import { Report } from './report.tsx'
 import { Importer } from './importer.tsx'
 import { BillAlert, Payables } from './bills.tsx'
+import { needsAttention, CalendarPanel, useCalendars } from './calendarPanel.tsx'
 
 const nav = [
   ['Resumen', LayoutDashboard],
@@ -77,6 +78,7 @@ function App() {
   const b = me?.buildings.find((x) => x.id === id)
   const request = useRef(0)
   const admin = b?.role === 'admin'
+  const calendar = useCalendars(me, id)
   const close = () => open(undefined)
   const pageName = (i: Tab) =>
     i === 1 && !admin ? 'Mis pagos' : i === 2 && !admin ? 'Mis cuotas' : nav[i][0]
@@ -192,6 +194,9 @@ function App() {
     <>
       {admin ? <Kpis v={data} /> : <OwnerSummary v={data} go={() => go(2)} />}
       {admin && <BillAlert rows={data.payables ?? []} open={() => go(3)} />}
+      {admin && calendar && needsAttention(calendar.state) && (
+        <CalendarPanel model={calendar} name={b.name} />
+      )}
       <div className="analytics">
         {admin ? <Trend v={data} /> : <Entries v={data} go={() => go(1)} edit={edit} />}
         <Collection v={data} go={() => go(2)} />
@@ -303,6 +308,7 @@ function App() {
         ) : tab === 3 && admin ? (
           <Payables
             key={id}
+            calendarModel={calendar}
             building={b}
             rows={data.payables ?? []}
             month={billMonth}

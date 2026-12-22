@@ -32,7 +32,7 @@ test('Firebase · registro, verificación de correo, acceso y persistencia del e
     await page.getByLabel('Correo electrónico').fill(email)
     await page.getByLabel('Contraseña', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Iniciar sesión' }).click()
-    await expect(page.locator('code')).toBeVisible()
+    await expect(page.locator('code')).toBeVisible({ timeout: 25000 })
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore() as unknown as Firestore, 'platformInvites', email), {
         enabled: true,
@@ -45,6 +45,11 @@ test('Firebase · registro, verificación de correo, acceso y persistencia del e
     await page.getByText('Crear condominio').click()
     await expect(page.getByText('Nueva unidad')).toBeVisible()
     await page.getByRole('navigation').getByText('Cuentas por pagar').click()
+    await expect(page.locator('.google-panel')).toContainText('Recibe avisos en tu celular')
+    await page.locator('.google-panel').click()
+    await page.getByRole('button', { name: 'Conectar con Google' }).click()
+    await expect(page.getByRole('dialog')).toContainText('Entra con Google')
+    await page.getByLabel('Cerrar ventana').click()
     await page.getByText('Nueva cuenta', { exact: true }).click()
     const dlg = page.getByRole('dialog')
     await dlg.getByLabel('Proveedor').fill('Suministros de prueba')

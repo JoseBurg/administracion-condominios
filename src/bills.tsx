@@ -38,6 +38,7 @@ import {
 import { billLabels, billState, byDue, calendarFile, monthlyBills, monthDays } from './payables.ts'
 import { Fold, Form, type Save, Empty, errorText, ErrorBox } from './ui.tsx'
 import './bills.css'
+import { CalendarPanel, type CalendarModel } from './calendarPanel.tsx'
 
 function useLocalDate() {
   const [date, set] = useState(today)
@@ -89,6 +90,7 @@ type Modal =
   | { mode: 'detail' | 'edit' | 'remove' | 'pay'; bill: Bill }
 type Filter = 'all' | 'late' | 'now' | 'soon' | 'month' | 'date' | 'paid'
 type Props = {
+  calendarModel?: CalendarModel
   building: Building
   rows: Bill[]
   save: Save
@@ -96,7 +98,7 @@ type Props = {
   month: string
   setMonth: (month: string) => void
 }
-export function Payables({ building, rows, save, refresh, month, setMonth }: Props) {
+export function Payables({ building, rows, save, refresh, month, setMonth, calendarModel }: Props) {
   const date = useLocalDate()
   const [modal, show] = useState<Modal>()
   const [filter, setFilter] = useState<Filter>('all')
@@ -308,6 +310,7 @@ export function Payables({ building, rows, save, refresh, month, setMonth }: Pro
           <p className="caption">
             Los avisos aparecen en Resumen según los días de anticipación de cada cuenta.
           </p>
+          <CalendarPanel name={building.name} model={calendarModel} />
         </section>
         <section className="panel bill-list" id="bill-list" aria-label="Agenda de pagos">
           <div className="card-title">

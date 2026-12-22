@@ -27,6 +27,7 @@ export async function logout() {
 export function userId() {
   return cloud?.uid()
 }
+export const calendarAccess = () => cloud?.calendar
 export async function api<T>(command: Command): Promise<T> {
   if (preview)
     return (await import('../dev/pages.ts')).run<T>(sessionStorage.getItem('portico-demo'), command)

@@ -154,15 +154,20 @@
 }
 .day-marks {
   display: flex;
-  height: 6px;
-  gap: 3px;
+  height: 10px;
+  gap: 2px;
 }
 .bill-mark {
   background: var(--status);
   display: block;
-  width: 7px;
-  height: 7px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
+  flex: none;
+}
+.bill-key .bill-mark {
+  width: 12px;
+  height: 12px;
 }
 [aria-pressed='true'] .bill-mark {
   outline: 1px solid white;
@@ -171,7 +176,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 9px 12px;
   color: var(--muted);
   font-size: 12px;
   border-top: 1px solid var(--row);
@@ -198,6 +203,46 @@
 .bill-layout .caption {
   font-size: 12px;
   margin-top: 12px;
+}
+.google-panel {
+  display: flex;
+  width: 100%;
+  margin-top: 16px;
+  text-align: left;
+  justify-content: flex-start;
+  background: white;
+  border: 1px solid var(--field);
+  padding: 11px 12px;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--navy);
+}
+.google-panel:hover {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.google-panel .symbol {
+  background: var(--tint);
+}
+.google-panel small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+.google-panel > svg {
+  margin-left: auto;
+}
+.google-panel.linked .symbol {
+  background: #e4f8ef;
+  color: var(--credit);
+}
+.google-panel.attention .symbol {
+  background: #fff3d8;
+  color: #895200;
+}
+.section-stack > .google-panel {
+  margin-top: 0;
 }
 .bill-list {
   scroll-margin-top: 12px;

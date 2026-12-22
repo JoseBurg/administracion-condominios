@@ -21,6 +21,14 @@ export function Login({
     [error, fail] = useState(''),
     [working, set] = useState(false)
   const waiting = loading || working
+  const [knownCalendar] = useState(() => {
+    try {
+      return localStorage.getItem('portico-calendar-login') === '1'
+    } catch {
+      return false
+    }
+  })
+  const [withCalendar, include] = useState(knownCalendar)
   const label = { password: 'Iniciar sesión', register: 'Crear cuenta', reset: 'Enviar enlace' }[mode]
   async function enter(method: SignIn, fields?: FormData) {
     if (waiting) return
@@ -101,9 +109,24 @@ export function Login({
           ) : (
             <>
               {mode === 'password' && (
-                <button disabled={waiting} className="secondary" onClick={() => enter('google')}>
+                <button
+                  disabled={waiting}
+                  className="secondary"
+                  onClick={() => enter(withCalendar ? 'google-calendar' : 'google')}
+                >
                   Continuar con Google <ArrowRight />
                 </button>
+              )}
+              {mode === 'password' && knownCalendar && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={withCalendar}
+                    disabled={waiting}
+                    onChange={(e) => include(e.target.checked)}
+                  />
+                  Sincronizar mis calendarios de Pórtico
+                </label>
               )}
               <form className="fields" key={mode} onSubmit={submit}>
                 <label>

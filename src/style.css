@@ -644,8 +644,9 @@ dialog {
 }
 .legend i {
   background: var(--accent);
-  width: 10px;
-  height: 10px;
+  width: 13px;
+  height: 13px;
+  flex: none;
   border-radius: 50%;
 }
 .legend div:nth-child(2) i {
