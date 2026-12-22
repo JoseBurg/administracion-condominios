@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { categories, credit, linked } from '../src/model.ts'
+import { categories, credit, linked, expense } from '../src/model.ts'
 const uuid = z.uuid()
 const month = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/)
 const amount = z.int().positive().max(99999999999)
@@ -12,6 +12,15 @@ const terms = z.strictObject({
   day: z.int().min(1).max(31),
   bps: z.int().min(0).max(10000),
   since: month,
+})
+const bill = z.strictObject({
+  id: uuid,
+  vendor: z.string().trim().min(1).max(60),
+  concept: z.string().trim().min(2).max(80),
+  category: z.enum(expense),
+  amount,
+  due: z.iso.date().startsWith('20'),
+  notice: z.int().min(0).max(30),
 })
 const entry = z
   .strictObject({
@@ -32,6 +41,24 @@ const entry = z
       (r.fine === null || (r.category === 'Cuota y mora' && r.fine < r.amount)),
   )
 export const command = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('paidBills'), building: uuid, month }),
+  z
+    .strictObject({ op: z.literal('addBills'), building: uuid, bills: z.array(bill).min(1).max(12) })
+    .refine(
+      ({ bills }) =>
+        bills.every((b) => b.vendor === bills[0].vendor) &&
+        new Set(bills.map((b) => b.id)).size === bills.length &&
+        new Set(bills.map((b) => b.due)).size === bills.length,
+    ),
+  z.strictObject({ op: z.literal('editBill'), building: uuid, bill }),
+  z.strictObject({ op: z.literal('removeBill'), building: uuid, target: uuid }),
+  z.strictObject({
+    op: z.literal('payBill'),
+    building: uuid,
+    target: uuid,
+    amount,
+    date: z.iso.date().startsWith('20'),
+  }),
   z.strictObject({ op: z.literal('session') }),
   z.strictObject({ op: z.literal('statement'), building: uuid, unit: uuid }),
   z.strictObject({

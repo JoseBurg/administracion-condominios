@@ -13,6 +13,8 @@ const messages: Record<string, string> = {
   P_LOCKED: 'El mes de caja está cerrado.',
   P_UNIT: 'Comprueba la unidad y su período de actividad.',
   P_DUP: 'Ya existe un movimiento similar. Revisa si se trata de otro pago.',
+  P_BILL_DUP: 'Ya existe una cuenta de este proveedor con el mismo concepto y vencimiento.',
+  P_BILL_LINK: 'Para cambiar este pago, anúlalo y vuelve a registrarlo desde Cuentas por pagar.',
   P_PROTECTED: 'No se puede modificar tu propio acceso ni el de la cuenta fundadora.',
   P_STALE: 'Hay cambios más recientes. Actualiza la vista y revisa la información.',
   P_SIZE: 'Se alcanzó el límite para esta operación. Divide la importación en lotes más pequeños.',

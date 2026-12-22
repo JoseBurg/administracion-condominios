@@ -53,6 +53,43 @@ test('rol web sin permisos directos ni ejecución de auxiliares', async () => {
   await assert.rejects(env.db.query('select * from portico.entries'), /permission denied/)
   await assert.rejects(env.db.query('select portico.read_period(null,null,null)'), /permission denied/)
 })
+test('la caja refleja solo el pago y la agenda recuerda el mes de vencimiento al anular', async () => {
+  const building = await create('Almena')
+  const bill = {
+    id: crypto.randomUUID(),
+    category: 'Electricidad',
+    amount: 85490,
+    concept: 'Iluminación',
+    vendor: 'Proveedor',
+    due: next + '-08',
+    notice: 4,
+  }
+  const insert = { op: 'addBills', building, bills: [bill] }
+  await root(insert)
+  await root({ ...insert, bills: [{ ...bill, id: crypto.randomUUID(), vendor: 'PROVEEDOR' }] }, 409)
+  assert.equal((await view('manager', building)).entries.length, 0)
+  await root({ op: 'editBill', building, bill: { ...bill, notice: 1 } })
+  const pay = { op: 'payBill', building, target: bill.id, date: m + '-27', amount: bill.amount }
+  await root(pay)
+  await root(pay, 409)
+  const after = await view('manager', building)
+  assert.equal(after.payables?.length, 0)
+  assert.equal(after.entries[0].billId, bill.id)
+  assert.equal(after.groups[0].expense, bill.amount)
+  const paid = { op: 'paidBills', building, month: next }
+  assert.equal((await root(paid))[0].paidOn, pay.date)
+  assert.equal((await root({ ...paid, month: m })).length, 0)
+  await root({
+    op: 'correct',
+    building,
+    target: after.entries[0].id,
+    reason: 'Error en fecha',
+    entry: null,
+  })
+  assert.equal((await view('manager', building)).payables?.[0].notice, 1)
+  await root({ op: 'removeBill', building, target: bill.id })
+  assert.equal((await view('manager', building)).payables?.length, 0)
+})
 test('autenticación y límites entre carteras, unidades y perfiles', async () => {
   await call('', { op: 'session' }, 401)
   await call('unsigned', { op: 'session' }, 401)

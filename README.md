@@ -24,6 +24,7 @@ Abre [la demo local](http://127.0.0.1:5173) y elige administrador o propietario.
 | Consultar las finanzas generales del edificio | Sí | Totales sin descripciones ni nombres |
 | Ver movimientos detallados | Toda la caja | Sus cobros desde la fecha autorizada |
 | Consultar cuotas | Todas las unidades | Sus unidades |
+| Programar cuentas por pagar y consultar el calendario | Sí | Sin acceso |
 | Generar reportes mensuales o anuales | Sí | Sí |
 | Preparar la lista de pendientes para grupos | Sí | Sin acceso |
 | Corregir, anular e importar | Sí | Sin acceso |
@@ -37,6 +38,16 @@ Después de [activar la invitación](OPERACION.md), la cuenta principal crea edi
 4. En **Cuotas**, usa **Cobrar** para proponer la diferencia pendiente. En **Nuevo movimiento**, indicar apartamento y mes propone la tarifa. El importe recibido admite abonos sin modificar la tarifa.
 5. En **Reportes**, elige un mes o **Todo el año**. Puedes guardar un PDF desde la impresión del navegador o descargar un CSV en UTF-8. El libro y las cuotas tienen exportaciones propias.
 6. Revisa los movimientos y el respaldo antes de cerrar caja. El cierre abarca meses completos ya terminados y es irreversible desde la interfaz. Un cobro posterior puede aplicarse a una cuota anterior sin tocar la caja cerrada.
+
+## Cuentas por pagar
+
+1. Elige el condominio y abre **Cuentas por pagar → Nueva cuenta**. Indica proveedor, concepto, categoría de gasto, monto y vencimiento. Puedes elegir un día del calendario antes de abrir el formulario.
+2. Ajusta el aviso de 0 a 30 días. El valor inicial es 7 y con 0 se avisa el día del vencimiento. Para servicios recurrentes puedes crear 2, 3, 6 o 12 vencimientos mensuales independientes. Si eliges el 31 de enero, el segundo vence el último día de febrero y el tercero el 31 de marzo. Puedes editar el importe de cada factura al recibirla.
+3. **Resumen** destaca lo que requiere atención según la fecha de Santo Domingo. Las tarjetas del calendario filtran todas las pendientes, incluidas las de otros meses. Pulsa una fecha para ver sus cuentas. **Pagadas** agrupa por mes de vencimiento.
+4. Cuando ya hayas pagado al proveedor, abre la cuenta y usa **Registrar pago** con la fecha real. Esto registra el importe completo una vez en **Movimientos** y en los reportes de caja del período del pago. Evita duplicarlo como gasto manual o en una importación. Pórtico no realiza transferencias bancarias.
+5. Si hay un error, puedes anular el gasto en **Movimientos** mientras la caja esté abierta. La factura volverá a pendientes y podrás editarla. **Retirar** elimina solo el vencimiento pendiente seleccionado y deja constancia en el historial.
+
+Los avisos se consultan en la aplicación. Para recibir recordatorios externos, usa **Exportar calendario** e importa el archivo `.ics` en un calendario privado. Incluye los vencimientos pendientes desde hoy a las 9 a. m. de Santo Domingo con el proveedor, el concepto y el condominio. Los avisos dependen de la compatibilidad y los permisos del calendario. Es una copia sin sincronización. Al cambiar o pagar una cuenta, actualiza también el evento importado.
 
 ## Reportes financieros y para grupos
 

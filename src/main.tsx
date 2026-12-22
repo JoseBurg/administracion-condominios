@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   LayoutDashboard,
+  CalendarClock,
   ArrowRightLeft,
   Building2,
   ChartNoAxesCombined,
@@ -46,20 +47,23 @@ import { Collection, Trend } from './charts.tsx'
 import { Entries, Dues, Movement, ImportButton } from './ledger.tsx'
 import { Report } from './report.tsx'
 import { Importer } from './importer.tsx'
+import { BillAlert, Payables } from './bills.tsx'
 
 const nav = [
   ['Resumen', LayoutDashboard],
   ['Movimientos', ArrowRightLeft],
   ['Cuotas', Building2],
+  ['Cuentas por pagar', CalendarClock],
   ['Reportes', ChartNoAxesCombined],
   ['Configuración', Settings2],
 ] as const
-type Tab = 0 | 1 | 2 | 3 | 4
+type Tab = 0 | 1 | 2 | 3 | 4 | 5
 type Overlay = { name: 'create' | 'import' } | { name: 'movement'; entry?: Entry; due?: Due }
 import { Login } from './login.tsx'
 function App() {
   const [connected, setConnected] = useState(false)
   const [groupReport, setGroupReport] = useState(false)
+  const [billMonth, setBillMonth] = useState(nowMonth)
   const [demo, setDemo] = useState(false),
     [me, identify] = useState<Session>(),
     [loading, busy] = useState(true),
@@ -77,6 +81,7 @@ function App() {
   const pageName = (i: Tab) =>
     i === 1 && !admin ? 'Mis pagos' : i === 2 && !admin ? 'Mis cuotas' : nav[i][0]
   function go(i: Tab) {
+    if (i === 3) setBillMonth(nowMonth())
     setGroupReport(false)
     setTab(i)
     close()
@@ -102,7 +107,7 @@ function App() {
       setPeriod(p)
       display(info)
       if (reset || building?.id !== selected) go(0)
-      if (building?.role !== 'admin' && tab === 4) go(0)
+      if (building?.role !== 'admin' && (tab === 3 || tab === 5)) go(0)
     } catch (e) {
       if (seq !== request.current) return
       display(undefined)
@@ -163,11 +168,13 @@ function App() {
         ? nowMonth()
         : cmd.op === 'post' && tab !== 2
           ? cmd.entries.at(-1)!.date.slice(0, 7)
-          : cmd.op === 'correct' && cmd.entry
-            ? cmd.entry.date.slice(0, 7)
-            : period
+          : cmd.op === 'payBill'
+            ? cmd.date.slice(0, 7)
+            : cmd.op === 'correct' && cmd.entry
+              ? cmd.entry.date.slice(0, 7)
+              : period
     await load(result.id, next, cmd.op === 'create')
-    if (cmd.op === 'create') go(4)
+    if (cmd.op === 'create') go(5)
     notify(msg)
   }
   if (!me)
@@ -184,6 +191,7 @@ function App() {
   const dashboard = data && b && (
     <>
       {admin ? <Kpis v={data} /> : <OwnerSummary v={data} go={() => go(2)} />}
+      {admin && <BillAlert rows={data.payables ?? []} open={() => go(3)} />}
       <div className="analytics">
         {admin ? <Trend v={data} /> : <Entries v={data} go={() => go(1)} edit={edit} />}
         <Collection v={data} go={() => go(2)} />
@@ -194,7 +202,7 @@ function App() {
         <section className="panel owner-report">
           <CardTitle
             end={
-              <button className="link" onClick={() => go(3)}>
+              <button className="link" onClick={() => go(4)}>
                 Generar reporte <ArrowRight />
               </button>
             }
@@ -247,7 +255,7 @@ function App() {
         {b && (
           <nav className="wrap">
             {nav.map(([, Icon], index) =>
-              index === 4 && !admin ? null : (
+              (index === 3 || index === 5) && !admin ? null : (
                 <button
                   key={index}
                   aria-current={tab === index ? 'page' : undefined}
@@ -292,6 +300,16 @@ function App() {
               {me.root ? 'Nuevo condominio' : 'Comprobar permisos'}
             </button>
           </section>
+        ) : tab === 3 && admin ? (
+          <Payables
+            key={id}
+            building={b}
+            rows={data.payables ?? []}
+            month={billMonth}
+            setMonth={setBillMonth}
+            save={save}
+            refresh={() => void load(id, period)}
+          />
         ) : (
           <>
             <div className="page-title">
@@ -300,7 +318,7 @@ function App() {
                   {tab === 0 ? (admin ? 'Resumen financiero' : 'Mi estado de cuenta') : pageName(tab)}
                 </h1>
                 <p>
-                  {tab === 4
+                  {tab === 5
                     ? b.name
                     : periodName(period) +
                       ' · ' +
@@ -312,7 +330,7 @@ function App() {
                 </p>
               </div>
               <div className="actions">
-                {tab !== 4 && (
+                {tab !== 5 && (
                   <>
                     <button
                       className="icon refresh"
@@ -347,7 +365,7 @@ function App() {
                 <Entries v={data} edit={edit} />
               ) : tab === 2 ? (
                 <Dues v={data} b={b} save={save} edit={edit} register={(d) => edit(undefined, d)} />
-              ) : tab === 3 ? (
+              ) : tab === 4 ? (
                 <Report
                   b={b}
                   v={data}

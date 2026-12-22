@@ -17,6 +17,8 @@ const errors: Record<string, [number, string]> = {
   P_RATE: [422, 'La tarifa solo puede cambiar desde el mes actual, en períodos abiertos.'],
   P_LOCKED: [409, 'La caja de ese mes ya está cerrada.'],
   P_UNIT: [422, 'La unidad no está disponible en ese condominio o período.'],
+  P_BILL_DUP: [409, 'Ya existe una cuenta de este proveedor con el mismo concepto y vencimiento.'],
+  P_BILL_LINK: [409, 'Anula el pago y vuelve a registrarlo desde Cuentas por pagar.'],
   P_DUP: [
     409,
     'Hay otro movimiento similar. Verifica que no estés registrando el mismo pago dos veces.',

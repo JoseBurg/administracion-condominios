@@ -18,6 +18,7 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 import { createStore } from '../../src/cloud/store.ts'
+import { monthlyBills } from '../../src/payables.ts'
 import { nowMonth, shift, today, type View, type Entry, type Session } from '../../src/model.ts'
 let env: RulesTestEnvironment
 function access(uid: string, email = uid + '@example.test', verified = true) {
@@ -67,6 +68,94 @@ before(async () => {
 })
 after(async () => {
   await env?.cleanup()
+})
+test('las cuentas son privadas, auditadas y el pago y su anulación son atómicos', async () => {
+  const a = access('manager'),
+    owner = access('ownerbills'),
+    outsider = access('other')
+  const { id: building } = await a.call<{ id: string }>(setup)
+  const { id: second } = await a.call<{ id: string }>({ ...setup, name: 'Otro edificio' })
+  await a.view(building)
+  await a.call({ op: 'unit', building, starts: start, label: '3A', amount: null })
+  const [unit] = (await a.view(building)).units
+  await a.call({
+    op: 'grant',
+    building,
+    email: 'ownerbills@example.test',
+    units: [unit.id],
+    role: 'owner',
+    since: start,
+  })
+  await owner.session()
+  const bill = {
+    id: crypto.randomUUID(),
+    vendor: 'Proveedor privado',
+    concept: 'Suministro',
+    category: 'Agua',
+    amount: 12105,
+    due: today(),
+    notice: 7,
+  } as const
+  const path = 'buildings/' + building + '/payables/' + bill.id
+  const pay = { op: 'payBill', building, target: bill.id, amount: bill.amount, date: today() } as const
+  await a.view(building)
+  await a.call({ op: 'addBills', building, bills: [bill] })
+  const before = await a.view(building)
+  await assert.rejects(
+    a.call({
+      op: 'addBills',
+      building,
+      bills: [{ ...bill, id: crypto.randomUUID(), vendor: bill.vendor.toUpperCase() }],
+    }),
+    { code: 'P_BILL_DUP' },
+  )
+  assert.equal(before.payables?.length, 1)
+  assert.equal(before.entries.length, 0)
+  assert.equal((await a.view(second)).payables?.length, 0)
+  await assert.rejects(a.call({ ...pay, building: second }))
+  await assertFails(getDoc(doc(owner.db, path)))
+  await assertFails(getDoc(doc(outsider.db, path)))
+  await assertFails(getDocs(collection(owner.db, 'buildings', building, 'payables')))
+  await assertFails(deleteDoc(doc(owner.db, path)))
+  await assertFails(updateDoc(doc(a.db, path), { paidOn: today() }))
+  assert.equal((await owner.view(building)).payables, undefined)
+  await assert.rejects(owner.call({ op: 'paidBills', building, month }), denied)
+  await assert.rejects(owner.call(pay), denied)
+  await a.call({ op: 'editBill', building, bill: { ...bill, notice: 2 } })
+  await a.view(building)
+  await assert.rejects(a.call({ ...pay, date: shift(month, 1) + '-02' }))
+  assert.equal((await a.view(building)).payables?.[0].notice, 2)
+  const attempts = await Promise.allSettled([a.call(pay), a.call(pay)])
+  assert.equal(attempts.filter((t) => t.status === 'fulfilled').length, 1)
+  const after = await a.view(building)
+  assert.equal(after.payables?.length, 0)
+  assert.equal(after.entries.length, 1)
+  const [expense] = after.entries
+  assert.equal(expense.billId, bill.id)
+  assert.equal(expense.amount, -bill.amount)
+  assert.equal(after.groups[0].expense, bill.amount)
+  assert.equal((await a.call<Entry[]>({ op: 'paidBills', building, month })).length, 1)
+  assert.equal(JSON.stringify(await owner.view(building)).includes(bill.vendor), false)
+  await assert.rejects(a.call(pay))
+  await assert.rejects(a.call({ op: 'removeBill', building, target: bill.id }))
+  await a.call({
+    op: 'correct',
+    building,
+    target: expense.id,
+    entry: null,
+    reason: 'Reversión de prueba',
+  })
+  const restored = await a.view(building)
+  assert.equal(restored.entries.length, 0)
+  assert.equal(restored.payables?.[0].paidOn, null)
+  await a.call({ op: 'removeBill', building, target: bill.id })
+  assert.equal((await a.view(building)).payables?.length, 0)
+  await a.call({
+    op: 'addBills',
+    building,
+    bills: monthlyBills({ ...bill, id: crypto.randomUUID() }, 12),
+  })
+  assert.equal((await a.view(building)).payables?.length, 12)
 })
 test('la cuenta principal se provisiona fuera del navegador y se exige verificación', async () => {
   const { db, call, session } = access('normal')

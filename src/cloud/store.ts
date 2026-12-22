@@ -21,6 +21,7 @@ import {
   today,
   total,
   type Entry,
+  type Bill,
   type FineCharge,
   type OpeningCredit,
   type Session,
@@ -41,7 +42,7 @@ import {
 import { asApiError } from './errors.ts'
 
 type Identity = { uid: string; email: string }
-type Write = Exclude<Command, { op: 'view' | 'session' | 'statement' }>
+type Write = Exclude<Command, { op: 'view' | 'session' | 'statement' | 'paidBills' }>
 const check = (ok: unknown, code: string) => {
   if (!ok) throw Error(code)
 }
@@ -153,6 +154,19 @@ export function createStore(db: Firestore, identity: Identity) {
     check(latest.version === b.version, 'P_STALE')
     return statement(b, m, home, payments, credits, charges)
   }
+  async function paidBills(id: string, month: string) {
+    const m = await fetchOne<Permission>(member(id))
+    check(m.uid === subject && m.role === 'admin', 'P_ACCESS')
+    const bills = await list<Bill>(
+      query(
+        collection(root(id), 'payables'),
+        where('due', '>=', month + '-01'),
+        where('due', '<=', month + '-31'),
+      ),
+    )
+    check((await fetchOne<Property>(root(id))).version === versions.get(id), 'P_STALE')
+    return bills.filter((bill) => bill.paidOn)
+  }
   async function getView(id: string, period: string) {
     const ref = root(id)
     const [b, m] = await Promise.all([fetchOne<Property>(ref), fetchOne<Permission>(member(id))])
@@ -162,8 +176,9 @@ export function createStore(db: Firestore, identity: Identity) {
     const between = (name: string, field: string) =>
       query(collection(ref, name), where(field, '>=', first), where(field, '<=', last))
     const credits = collection(ref, 'openingCredits')
-    const [homes, books, payments, reports, grants, history, openingCredits, charges] =
+    const [payables, homes, books, payments, reports, grants, history, openingCredits, charges] =
       await Promise.all([
+        admin ? list<Bill>(query(collection(ref, 'payables'), where('paidOn', '==', null))) : [],
         admin
           ? list<Home>(collection(ref, 'units'))
           : Promise.all(m.units.map((u) => fetchOne<Home>(doc(ref, 'units', u)))),
@@ -212,7 +227,7 @@ export function createStore(db: Firestore, identity: Identity) {
     check(b.version === latest.version, 'P_STALE')
     versions.set(id, b.version)
     previous.set(id, rows)
-    return assemble(
+    const result = assemble(
       b,
       m,
       period,
@@ -225,6 +240,8 @@ export function createStore(db: Firestore, identity: Identity) {
       openingCredits,
       charges,
     )
+    if (admin) result.payables = payables
+    return result
   }
   async function write(c: Write) {
     const creating = c.op === 'create'
@@ -239,10 +256,36 @@ export function createStore(db: Firestore, identity: Identity) {
         ? []
         : await list<Home>(collection(ref, 'units'))
     const matching = (key: string | null) => units.find((u) => u.id === key)
-    const incoming = c.op === 'post' ? c.entries : c.op === 'correct' && c.entry ? [c.entry] : []
+    const submitted: Entry[] =
+      c.op === 'post' ? c.entries : c.op === 'correct' && c.entry ? [c.entry] : []
+    const drafts = c.op === 'addBills' ? c.bills : c.op === 'editBill' ? [c.bill] : []
+    if (drafts.length) {
+      const onDates = await list<Bill>(
+        query(
+          collection(ref, 'payables'),
+          where(
+            'due',
+            'in',
+            drafts.map((d) => d.due),
+          ),
+        ),
+      )
+      check(
+        !drafts.some((d) =>
+          onDates.some(
+            (x) =>
+              x.id !== d.id &&
+              x.due === d.due &&
+              x.vendor.toLowerCase() === d.vendor.toLowerCase() &&
+              x.concept.toLowerCase() === d.concept.toLowerCase(),
+          ),
+        ),
+        'P_BILL_DUP',
+      )
+    }
     const original = c.op === 'correct' ? previous.get(id)?.find((e) => e.id === c.target) : undefined
     const erased = original ? [original] : []
-    const periods = [...new Set(incoming.flatMap((e) => (e.period ? [e.period] : [])))]
+    const periods = [...new Set(submitted.flatMap((e) => (e.period ? [e.period] : [])))]
     const related = (
       await Promise.all(
         periods.map((p) => list<Payment>(query(collection(ref, 'payments'), where('period', '==', p)))),
@@ -411,9 +454,58 @@ export function createStore(db: Firestore, identity: Identity) {
             tx.delete(receipt)
             break
           }
+          case 'addBills':
+          case 'editBill': {
+            const saved = await Promise.all(drafts.map((d) => tx.get(doc(ref, 'payables', d.id))))
+            for (const [i, draft] of drafts.entries()) {
+              const old = saved[i].data() as Bill | undefined
+              check(c.op === 'editBill' ? old?.paidOn === null : !old, 'P_STALE')
+              if (old) detail.previous = old
+              tx.set(doc(ref, 'payables', draft.id), { ...draft, paidOn: null, entryId: null })
+            }
+            break
+          }
+          case 'removeBill': {
+            const item = doc(ref, 'payables', c.target)
+            const old = (await tx.get(item)).data() as Bill | undefined
+            check(old?.paidOn === null, 'P_STALE')
+            detail.previous = old
+            tx.delete(item)
+            break
+          }
+          case 'payBill':
           case 'correct':
           case 'post': {
+            const incoming = [...submitted]
             if (c.op === 'correct' && !original) throw Error('P_STALE')
+            // Leer y cobrar la misma cuenta dentro de la transacción del libro.
+            let changedBill: Bill | undefined
+            if (c.op === 'payBill') {
+              const item = (await tx.get(doc(ref, 'payables', c.target))).data() as Bill | undefined
+              if (!item || item.paidOn || item.amount !== c.amount) throw Error('P_STALE')
+              const movement: Entry = {
+                id: changeId,
+                billId: item.id,
+                unit: null,
+                period: null,
+                fine: null,
+                description: item.vendor + ' · ' + item.concept + ' · ' + item.due,
+                amount: -item.amount,
+                category: item.category,
+                date: c.date,
+              }
+              incoming.push(movement)
+              detail.entry = movement
+              detail.book = c.date.slice(0, 7)
+              changedBill = { ...item, paidOn: c.date, entryId: changeId }
+            } else if (original?.billId) {
+              if (incoming.length) throw Error('P_BILL_LINK')
+              const bill = (await tx.get(doc(ref, 'payables', original.billId))).data() as
+                Bill | undefined
+              if (!bill || bill.entryId !== original.id) throw Error('P_STALE')
+              detail.book = original.date.slice(0, 7)
+              changedBill = { ...bill, paidOn: null, entryId: null }
+            }
             const touched = [...new Set([...incoming, ...erased].map((r) => r.date.slice(0, 7)))]
             check(
               touched.length * 2 + incoming.filter((e) => e.unit).length + erased.length + 2 <= 490,
@@ -427,6 +519,7 @@ export function createStore(db: Firestore, identity: Identity) {
               }),
             )
             const books = new Map(chunks)
+            if (changedBill) tx.set(doc(ref, 'payables', changedBill.id), changedBill)
             const seen = new Set<string>()
             if (original) {
               const current = books.get(original.date.slice(0, 7))!
@@ -518,9 +611,11 @@ export function createStore(db: Firestore, identity: Identity) {
           ? await getSession()
           : c.op === 'view'
             ? await getView(c.building, c.period)
-            : c.op === 'statement'
-              ? await account(c.building, c.unit)
-              : await write(c)
+            : c.op === 'paidBills'
+              ? await paidBills(c.building, c.month)
+              : c.op === 'statement'
+                ? await account(c.building, c.unit)
+                : await write(c)
       return result as T
     } catch (e) {
       throw asApiError(e)

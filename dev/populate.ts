@@ -1,4 +1,5 @@
 import type { Rpc } from '../worker/api.ts'
+import { dayOffset } from '../src/payables.ts'
 import {
   nowMonth,
   shift,
@@ -95,5 +96,30 @@ export async function populate(run: Rpc) {
       add(m, 28, 'Nómina', -125000 * k, 'Segunda quincena')
     }
     await run('manager', { op: 'post', building, entries, allowDuplicate: true })
+    if (name === 'Residencial Jacaranda') {
+      for (const [vendor, concept, category, amount, offset] of [
+        ['Elevadores del Caribe', 'Mantenimiento del ascensor', 'Mantenimiento', 900000, -2],
+        ['Edeeste', 'Energía de áreas comunes', 'Electricidad', 716100, 0],
+        ['CAASD', 'Agua potable', 'Agua', 402680, 3],
+        ['Gas Antillano', 'Reposición del tanque común', 'Gas', 1161600, 6],
+        ['Jardines del Este', 'Poda y jardinería', 'Mantenimiento', 350000, 9],
+        ['Centinela', 'Servicio de vigilancia', 'Seguridad', 1270000, 15],
+      ] as const)
+        await run('manager', {
+          op: 'addBills',
+          building,
+          bills: [
+            {
+              id: crypto.randomUUID(),
+              vendor,
+              concept,
+              category,
+              amount,
+              notice: 7,
+              due: dayOffset(today(), offset),
+            },
+          ],
+        })
+    }
   }
 }

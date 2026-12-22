@@ -652,7 +652,7 @@ export function Movement({
     if (mode === 'void' && entry)
       return save(
         { op: 'correct', building: b.id, target: entry.id, entry: null, reason },
-        'Movimiento anulado.',
+        entry.billId ? 'Gasto anulado. La cuenta vuelve a estar pendiente.' : 'Movimiento anulado.',
       )
     const fine = cat === 'Cuota y mora' && f.get('fine') ? cents(String(f.get('fine'))) : null
     const value = cents(prefill)
@@ -730,9 +730,15 @@ export function Movement({
               <button className="link red" onClick={() => setMode('void')}>
                 <Trash2 /> Anular
               </button>
-              <button className="secondary" onClick={() => setMode('edit')}>
-                <Pencil /> Corregir
-              </button>
+              {entry.billId ? (
+                <span className="caption">
+                  Para corregir el pago, anúlalo y edita la cuenta pendiente.
+                </span>
+              ) : (
+                <button className="secondary" onClick={() => setMode('edit')}>
+                  <Pencil /> Corregir
+                </button>
+              )}
             </div>
           ) : v.role === 'admin' ? (
             <div className="insight">Período cerrado.</div>
@@ -788,6 +794,7 @@ export function Movement({
             <p>
               Se retirará de caja el movimiento «{entry.description}» de {money(Math.abs(entry.amount))}.
               {isFee ? ' También se quitará su aplicación al apartamento.' : ''}
+              {entry.billId ? ' La cuenta volverá a quedar pendiente de pago.' : ''}
             </p>
           )}
           {mode !== 'void' && (

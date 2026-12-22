@@ -76,7 +76,12 @@ begin
    'from',first_day,'until',last_day-1,'role',m.role,
    'opening',b.opening+coalesce((select sum(amount) from entries where building=b.id and day<first_day and voided_at is null),0),
    'units',array(select jsonb_build_object('id',id,'label',label,'starts',to_char(starts,'YYYY-MM'),'ends',to_char(ends,'YYYY-MM'),'terms',terms) from visible order by length(label),label),
-   'entries',array(select jsonb_build_object('id',id,'date',day,'unit',unit,'amount',amount,'description',description,'category',category,'fine',fine,'period',to_char(period,'YYYY-MM')) from movements order by day desc,seq desc),
+   'payables',array(select jsonb_build_object('id',id,'vendor',vendor,'concept',concept,'category',category,
+     'amount',amount,'due',due,'notice',notice,'paidOn',paid_on,'entryId',entry_id)
+     from payables where building=b.id and is_admin and paid_on is null),
+   'entries',array(select jsonb_build_object('id',id,'date',day,'unit',unit,'amount',amount,'description',description,'category',category,'fine',fine,'period',to_char(period,'YYYY-MM'))
+     || coalesce((select jsonb_build_object('billId',p.id) from payables p where is_admin and p.building=b.id and p.entry_id=movements.id),'{}'::jsonb)
+     from movements order by day desc,seq desc),
    'buckets',array(select to_jsonb(s) from series s order by key),
    'groups',array(select to_jsonb(g) from groups g order by g.expense+g.income desc),
    'dues',array(select jsonb_build_object('unit',d.unit,'month',to_char(mon,'YYYY-MM'),'expected',expected,

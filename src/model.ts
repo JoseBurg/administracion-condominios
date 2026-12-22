@@ -41,6 +41,7 @@ export type Rate = { unit: string | null; since: string; amount: number | null }
 export type Member = { email: string; role: Role; units: string[]; since: string; bound: boolean }
 export type Entry = {
   id: string
+  billId?: string
   date: string
   category: Category
   amount: number
@@ -76,6 +77,7 @@ export type Log = { at: string; actor: string; action: string; detail: Record<st
 export type Bucket = { key: string; income: number; expense: number }
 export type View = {
   role: Role
+  payables?: Bill[]
   opening: number
   units: Unit[]
   entries: Entry[]
@@ -90,6 +92,16 @@ export type View = {
 }
 export const months =
   'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ')
+export type BillDraft = {
+  id: string
+  vendor: string
+  concept: string
+  category: (typeof expense)[number]
+  amount: number
+  due: string
+  notice: number
+}
+export type Bill = BillDraft & { paidOn: string | null; entryId: string | null }
 export const pad = (n: number) => String(n).padStart(2, '0')
 export const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const monthName = (s: string) => months[+s.slice(5, 7) - 1]

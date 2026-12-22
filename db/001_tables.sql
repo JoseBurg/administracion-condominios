@@ -42,6 +42,16 @@ create table entries (
 );
 create index ledger_by_date on entries(building,day,seq) where voided_at is null;
 create index ledger_by_period on entries(building,period,unit) where voided_at is null;
+create table payables (
+  building uuid not null references buildings, id uuid not null, vendor text not null,
+  concept text not null, category text not null, amount bigint not null check(amount>0),
+  due date not null, notice integer not null check(notice between 0 and 30),
+  paid_on date, entry_id uuid,
+  primary key(building,id), foreign key(building,entry_id) references entries(building,id),
+  check((paid_on is null)=(entry_id is null)), unique(building,entry_id)
+);
+create index bills_by_due on payables(building,due);
+create unique index bill_identity on payables(building,lower(vendor),lower(concept),due);
 create table opening_credits (
  building uuid not null, id uuid not null, unit uuid not null,
  amount bigint not null check(amount>0), fine bigint check(fine>0 and fine<amount),

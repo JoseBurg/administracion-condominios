@@ -152,6 +152,49 @@ service cloud.firestore {
             && request.resource.data.fine > 0 && request.resource.data.fine < request.resource.data.amount));
         allow delete: if editing(b) && current(b).closed == null;
       }
+      // Los proveedores y vencimientos son privados de la administración del edificio.
+      match /payables/{key} {
+        function event() {
+          return getAfter(/databases/$(database)/documents/buildings/$(b)/history/$(next(b).changeId)).data;
+        }
+        function validBill(p) {
+          return p.keys().hasOnly(['id','vendor','concept','amount','category','due','notice','paidOn','entryId'])
+            && p.id==key && p.vendor is string && p.vendor.size()>0 && p.vendor.size()<=60
+            && p.concept is string && p.concept.size()>=2 && p.concept.size()<=80
+            && p.amount is int && p.amount>0 && p.amount<=99999999999
+            && p.category in ['Nómina','Agua','Electricidad','Gas','Combustible','Basura','Mantenimiento','Equipos','Limpieza','Seguridad','Impuestos','Otros gastos']
+            && p.due is string && p.due.matches('20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+            && p.notice is int && p.notice>=0 && p.notice<=30;
+        }
+        function pending(p) { return p.paidOn==null && p.entryId==null; }
+        function payment(p,action) {
+          let entry=action.detail.entry;
+          let month=action.detail.book;
+          return pending(resource.data) && action.detail.target==key && openMonth(b,month)
+            && p.entryId==next(b).changeId && entry.id==p.entryId && entry.billId==key
+            && entry.amount==-p.amount && entry.category==p.category
+            && entry.date==p.paidOn && p.paidOn.matches(month+'-[0-9]{2}')
+            && entry in getAfter(/databases/$(database)/documents/buildings/$(b)/books/$(month)).data.rows;
+        }
+        function reopen(p,action) {
+          let entry=action.detail.previous;
+          let month=action.detail.book;
+          return pending(p) && action.detail.entry==null && action.detail.target==resource.data.entryId
+            && entry.id==resource.data.entryId && entry.billId==key && openMonth(b,month)
+            && entry in get(/databases/$(database)/documents/buildings/$(b)/books/$(month)).data.rows
+            && !(entry in getAfter(/databases/$(database)/documents/buildings/$(b)/books/$(month)).data.rows);
+        }
+        function validChange(p,action) {
+          return (action.action=='editBill' && pending(p) && pending(resource.data) && action.detail.bill.id==key)
+            || (p.diff(resource.data).affectedKeys().hasOnly(['paidOn','entryId'])
+              && ((action.action=='payBill' && payment(p,action)) || (action.action=='correct' && reopen(p,action))));
+        }
+        allow read: if admin(b);
+        allow create: if editing(b) && validBill(request.resource.data) && pending(request.resource.data)
+          && event().action=='addBills';
+        allow update: if editing(b) && validBill(request.resource.data) && validChange(request.resource.data,event());
+        allow delete: if editing(b) && pending(resource.data) && event().action=='removeBill' && event().detail.target==key;
+      }
       match /books/{month} {
         allow read: if admin(b);
         allow create,update: if editing(b) && openMonth(b,month)

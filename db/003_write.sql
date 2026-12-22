@@ -42,6 +42,8 @@ declare
  item jsonb;
  detail jsonb:=cmd-'op'-'building';
  old_entry entries;
+ invoice payables;
+ cash_id uuid;
 begin
  select lower(email) into actor from neon_auth."user" where id::text=uid and "emailVerified" is true;
  if actor is null then raise exception 'P_LOGIN';end if;
@@ -68,6 +70,36 @@ begin
    if op='view' then return read_period(b,m,cmd->>'period');end if;
    if m.role<>'admin' then raise exception 'P_ACCESS';end if;
    case op
+   when 'paidBills' then
+     return to_jsonb(array(select jsonb_build_object('id',id,'vendor',vendor,'concept',concept,'category',category,
+       'amount',amount,'due',due,'notice',notice,'paidOn',paid_on,'entryId',entry_id)
+       from payables where building=bid and paid_on is not null and due>=fine_month and due<fine_month+interval '1 month'));
+   when 'addBills','editBill' then
+     for item in select value from jsonb_array_elements(coalesce(cmd->'bills',jsonb_build_array(cmd->'bill'))) loop
+       target:=(item->>'id')::uuid;
+       if exists(select from payables where building=bid and id<>target and lower(vendor)=lower(item->>'vendor')
+          and lower(concept)=lower(item->>'concept') and due=(item->>'due')::date) then raise exception 'P_BILL_DUP';end if;
+       if op='editBill' then
+         delete from payables where building=bid and id=target and paid_on is null returning * into invoice;
+         if not found then raise exception 'P_STALE';end if;
+         detail:=detail||jsonb_build_object('previous',to_jsonb(invoice));
+       end if;
+       insert into payables(building,id,vendor,concept,category,amount,due,notice) values
+         (bid,target,item->>'vendor',item->>'concept',item->>'category',(item->>'amount')::bigint,(item->>'due')::date,(item->>'notice')::integer);
+     end loop;
+   when 'removeBill' then
+     delete from payables where building=bid and id=target and paid_on is null returning * into invoice;
+     if not found then raise exception 'P_STALE';end if;
+     detail:=detail||jsonb_build_object('previous',to_jsonb(invoice));
+   when 'payBill' then
+     select * into invoice from payables where building=bid and id=target and paid_on is null and amount=val;
+     if not found then raise exception 'P_STALE';end if;
+     cash_id:=gen_random_uuid();
+     item:=jsonb_build_object('id',cash_id,'billId',target,'date',cmd->>'date','amount',-val,'category',invoice.category,
+       'description',invoice.vendor||' · '||invoice.concept||' · '||to_char(invoice.due,'YYYY-MM-DD'));
+     perform book(b,actor,item,null,false);
+     update payables set entry_id=cash_id,paid_on=(cmd->>'date')::date where building=bid and id=target;
+     detail:=detail||jsonb_build_object('entry',item);
    when 'rename' then
      update buildings set name=cmd->>'name',address=cmd->>'address' where id=bid;
    when 'unit' then
@@ -126,6 +158,8 @@ begin
      select * into old_entry from entries where building=bid and id=target and voided_at is null;
      if not found then raise exception 'P_STALE';end if;
      if old_entry.day < b.closed+interval '1 month' then raise exception 'P_LOCKED';end if;
+     update payables set entry_id=null,paid_on=null where building=bid and entry_id=target;
+     if found and jsonb_typeof(cmd->'entry')='object' then raise exception 'P_BILL_LINK';end if;
      if (cmd->>'inOpening')::boolean then
        if b.closed is not null then raise exception 'P_LOCKED';end if;
        if old_entry.day>=b.starts+interval '1 month' or old_entry.period is distinct from b.starts or
